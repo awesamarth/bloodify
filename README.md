@@ -1,5 +1,7 @@
 # Bloodify
 
+[![BloodPkg](https://bloodpkg.org/badge/awesamarth/bloodify.svg)](https://bloodpkg.org/pkg/awesamarth/bloodify/)
+
 A Spotify player for the Mac. It plays your Spotify library and the songs on your Mac, and turns into a full-window visualizer.
 
 It is written in [Blood](https://blood-lang.org), including the Spotify connection and the Ogg Vorbis decoder. The parts only macOS offers (sound output, Keychain, media keys) are C and Objective-C.
