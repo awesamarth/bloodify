@@ -8,5 +8,6 @@ Package {
     ffi: Ffi {
         symbols: ["so_*"]
         macos: Link { c_sources: ["mac/run.c"], c_flags: ["-std=c17", "-O2", "-Wall", "-Wextra"], frameworks: [] }
+        windows: Link { c_sources: ["win/win.c"], c_flags: ["-std=c17", "-O2", "-Wall", "-Wextra"], libs: ["wintrust", "crypt32"] }
     }
 }

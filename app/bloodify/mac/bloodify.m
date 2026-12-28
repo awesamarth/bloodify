@@ -499,6 +499,9 @@ void bl_size(double *w, double *h) {
     *w = s.width; *h = s.height;
 }
 
+// macOS draws the song's line and clock in layers above the window.
+int32_t bl_overlays(void) { return 1; }
+
 int32_t bl_setup(uint64_t host) {
     @autoreleasepool {
         atomic_store(&g_host, host);

@@ -30,9 +30,22 @@ pub struct Mode {
 
 struct Dirs { state: str, cache: str, visuals: str, covers: str, fonts: str, made_up: str }
 
+/// Where its state and cache go: under the given home when there is one, else where the system keeps them.
+priv fn home_dirs(m: Mode) -> (str, str) needs { std.sys.Env } {
+    if !m.home.is_empty() { (m.home.clone(), "${m.home}/cache") }
+    else if std.os.windows() {
+        let profile = std.sys.Env.var("USERPROFILE") ?? "."
+        let appdata = std.sys.Env.var("APPDATA") ?? "$profile/AppData/Roaming"
+        let local = std.sys.Env.var("LOCALAPPDATA") ?? "$profile/AppData/Local"
+        ("$appdata/Bloodify", "$local/Bloodify")
+    } else {
+        let home = std.sys.Env.var("HOME") ?? "/tmp"
+        ("$home/Library/Application Support/Bloodify", "$home/Library/Caches/Bloodify")
+    }
+}
+
 priv fn dirs(m: Mode) -> Dirs needs { std.sys.Env, std.sys.Fs, MacWindow } {
-    let home = std.sys.Env.var("HOME") ?? "/tmp"
-    let (state, cache) = if m.home.is_empty() { ("$home/Library/Application Support/Bloodify", "$home/Library/Caches/Bloodify") } else { (m.home.clone(), "${m.home}/cache") }
+    let (state, cache) = home_dirs(m)
     let b: [u8; 1024] = [0; 1024]
     let n = MacWindow.resources(mut b)
     let res = std.text.from_utf8_lossy(b[0..n])
@@ -205,7 +218,7 @@ priv fn window_loop(
             r.invalidate(ui.app.MAIN)
         }
         // Without a window nobody else asks for a look at the song.
-        let ticking = bare && s.play.on && !s.play.loading && !s.stage && !mode.hidden && MacAny.visible() != 0
+        let ticking = (bare || MacWindow.overlays() == 0) && s.play.on && !s.play.loading && !s.stage && !mode.hidden && MacAny.visible() != 0
         let scripted = script < mode.script.len()
         // The first round doesn't wait: the window is dressed after it.
         if turns < 3 { r.wake_now() }
@@ -389,7 +402,7 @@ priv fn window_loop(
         }
         // Nothing is drawn for a window that nobody sees; it is drawn once when it is seen again.
         // The clock's wish is only heard when the window is drawn.
-        let wants_ticks = bare && s.play.on && !s.play.loading && !s.stage && !mode.hidden && MacAny.visible() != 0
+        let wants_ticks = (bare || MacWindow.overlays() == 0) && s.play.on && !s.play.loading && !s.stage && !mode.hidden && MacAny.visible() != 0
         if wants_ticks != ticked {
             ticked = wants_ticks
             r.invalidate(ui.app.MAIN)
@@ -444,7 +457,7 @@ priv fn Lines.tell_line(mut l: Lines, s: State, d: Dirs, what: i32, anew: bool, 
 
 /// What of the song's place the layers show. Not under anything that lies over the bar, and not where the pointer is.
 priv fn State.line_of_mac(s: State, bare: bool) -> i32 needs { MacWindow } {
-    if bare || !s.play.on || s.play.loading || s.stage || s.total() == 0 || (s.who is .Out | .Waiting) { return 0 }
+    if bare || MacWindow.overlays() == 0 || !s.play.on || s.play.loading || s.stage || s.total() == 0 || (s.who is .Out | .Waiting) { return 0 }
     if s.menu is .Some(_) || s.side_menu || s.adder is .Some(_) || s.palette is .Some(_) || s.dialog is .Some(_) || s.tip.shown || s.drag is .Some(d) && d.live { return 0 }
     let y = MacWindow.pointer_up() / s.zoom.to_f64()
     (if s.play.held is .Some(_) || y > 74.0 && y < 98.0 { 0 } else { 1 }) + (if s.w >= 1200.0 { 2 } else { 0 })
@@ -554,7 +567,8 @@ pub const KEEP_SONGS: u64 = 500_000_000
 pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks, sound.Mac, librespot.MacCalls, librespot.Web.Mac, librespot.Vault.Mac("Bloodify", false), soloist.Mac, ui.WindowHost, ui.MacUnsafeHost, MacAny, Trail, MacWindow, visuals.metal.Mtl } {
         if MacWindow.alone() == 0 { return 0 }
-        let songs = "${std.sys.Env.var("HOME") ?? "/tmp"}/Library/Caches/Bloodify/songs"
+        let usual = home_dirs(Mode {})
+        let songs = "${usual.1}/songs"
         provide { librespot.Disk.Mac(songs, KEEP_SONGS) } { run_app(Mode {}, { _ms, _s => true }) }
     }
 }

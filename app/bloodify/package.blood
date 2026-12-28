@@ -22,5 +22,14 @@ Package {
             c_flags: ["-std=c17", "-fobjc-arc", "-O2", "-Wall", "-Wextra"]
             frameworks: ["Cocoa", "MediaPlayer", "Metal", "QuartzCore", "IOSurface", "CoreAudio"]
         }
+        windows: Link {
+            c_sources: ["win/win.c"]
+            c_flags: ["-std=c17", "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter"]
+            libs: ["user32", "shell32", "ole32", "oleaut32", "uuid", "gdi32", "psapi", "shlwapi", "advapi32", "winmm", "dwmapi", "icon.res.lib"]
+            // win/icon.res.lib holds the compiled icon resource, named so the linker finds it there.
+            lib_dirs: ["win"]
+            // A GUI-subsystem exe: launching it opens only the window, with no console.
+            ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
+        }
     }
 }

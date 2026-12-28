@@ -114,7 +114,7 @@ pub fn State.restore(mut s: State, x: Saved) {
     for k in x.sliders { s.looks.set.insert(k.name.clone(), k.to.to_f32()) }
     s.folders = x.folders.clone()
     s.guest = x.guest
-    s.solo = SoloView { begun: x.solo > 0, done: x.solo > 1, on: x.solo == 3, settled: if x.solo_hears == 1 { .Yes } else if x.solo_hears == 2 { .No } else { .Unknown } }
+    s.solo = SoloView { begun: x.solo > 0, done: x.solo > 1, on: x.solo == 3, settled: if x.solo_hears == 1 { .Yes } else if x.solo_hears == 2 || (std.os.windows() && x.solo > 0) { .No } else { .Unknown } }
     if x.guest { s.who = .Guest }
     s.searches = x.searches.clone()
     let context: Vec<u32> = []

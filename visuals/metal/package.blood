@@ -19,5 +19,9 @@ Package {
             "GPUStartTime", "GPUEndTime", "getBytes:bytesPerRow:fromRegion:mipmapLevel:",
         ]
         macos: Link { frameworks: ["Foundation", "Metal"] }
+        windows: Link {
+            c_sources: ["win/win.c"]
+            c_flags: ["-std=c17", "-O2", "-Wall", "-Wextra"]
+        }
     }
 }

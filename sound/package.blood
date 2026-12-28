@@ -13,5 +13,11 @@ Package {
             c_flags: ["-std=c17", "-O2", "-Wall", "-Wextra"]
             frameworks: ["AudioToolbox", "CoreAudio", "CoreFoundation", "Foundation"]
         }
+        windows: Link {
+            c_sources: ["win/win.c"]
+            include_dirs: ["mac"]
+            c_flags: ["-std=c17", "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter"]
+            libs: ["mfplat", "mfreadwrite", "mfuuid", "ole32", "winmm"]
+        }
     }
 }

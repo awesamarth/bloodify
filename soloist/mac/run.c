@@ -67,3 +67,6 @@ int32_t so_runs(int32_t pid, const uint8_t *path, size_t n) {
     int k = pid > 1 ? proc_pidpath(pid, at, sizeof at) : 0;
     return k > 0 && (size_t)k == n && !memcmp(at, path, n);
 }
+
+// Not used on this platform: the Mac verifies Spotify's signature with codesign in Blood.
+int32_t so_verify(const uint8_t *path, size_t n) { (void)path; (void)n; return 1; }

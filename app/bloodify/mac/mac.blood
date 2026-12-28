@@ -27,6 +27,8 @@ pub extern service MacWindow {
     fn live() -> i32 = "bl_live"
     fn size(mut w: f64, mut h: f64) = "bl_size"
     fn setup(host: u64) -> i32 = "bl_setup"
+    /// 1 where the song's line and clock lie above the window (macOS); 0 where the window draws them itself.
+    fn overlays() -> i32 = "bl_overlays"
     fn alone() -> i32 = "bl_alone"
     fn awake() = "bl_awake"
     fn next(mut value: f64) -> i32 = "bl_next"

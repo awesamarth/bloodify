@@ -42,12 +42,13 @@ priv fn net_error(doing: str, e: std.sys.IoError) -> Error { .Network { doing: d
 /// Every address of `host`, IPv4 first; the first that answers in its share of the time.
 priv fn dial(host: str, port: u16, until: u64) -> std.os.Fd needs { std.sys.Net, std.sys.Dns, std.sys.Clock } fails { Error } {
     let doing = "connecting to $host:$port"
+    let online = if std.os.windows() { "is this computer online?" } else { "is this Mac online?" }
     let found: Vec<std.sys.SocketAddr> = try {
         std.sys.SocketAddr.from_dns(std.sys.Dns.resolve(host)?, port)?
     } catch {
         std.Malformed { .. } => fail .Network { doing, why: "its address makes no sense" },
-        std.sys.DnsError.NotFound { .. } => fail .Network { doing, why: "no such host; is this Mac online?" },
-        _ => fail .Network { doing, why: "the name could not be looked up; is this Mac online?" },
+        std.sys.DnsError.NotFound { .. } => fail .Network { doing, why: "no such host; $online" },
+        _ => fail .Network { doing, why: "the name could not be looked up; $online" },
     }
     let all = [a for a in found if a.is_v4()]
     for a in found { if a.is_v6() { all.push(a) } }

@@ -8,6 +8,8 @@ const HALF: u8 = 19
 const BOLD: u8 = 20
 /// Digits of one width, for times.
 const DIGITS: u8 = 21
+/// The Windows icon font, for the few SF Symbols the toolkit doesn't map yet.
+const ICONS: u8 = 22
 
 /// The ways the window can be set: titles in Instrument Serif over macOS's type, the same over Geist, or one of the two alone.
 @derive(Copy, Eq)
@@ -23,6 +25,7 @@ pub fn set_type(mut sh: ui.Window, t: Type, dir: str) needs { ui.WindowHost } {
         if !(t is .Geist | .SerifGeist) || !sh.font(face, "$dir/geist-$file.ttf", weight) { let _ = sh.font(face, system, weight) }
     }
     let _ = sh.font_features(DIGITS, "tnum")
+    if std.os.windows() && !sh.font(ICONS, "Segoe Fluent Icons", 0) { let _ = sh.font(ICONS, "Segoe MDL2 Assets", 0) }
     let own = match t { .System => "", .Geist => "$dir/geist-title.ttf", _ => "$dir/serif-title.ttf" }
     if own.is_empty() || !sh.font(TITLES, own, 3) { let _ = sh.font(TITLES, system, 3) }
 }
@@ -135,6 +138,33 @@ fn State.way(s: State) -> Way { Way { still: s.rolling, k: s.scale * s.zoom } }
 /// it would be blurred.
 fn Way.snap(w: Way, x: f32) -> f32 { if w.k > 0.0 { std.f32.round(x * w.k) / w.k } else { x } }
 
+/// On Windows the toolkit maps only some SF Symbols and draws the rest as a dot. These glyphs come from the Windows
+/// icon font instead: the same signs the SF Symbols stand for. The command key is plain text, not in that font.
+fn win_icon(name: str) -> str {
+    match name {
+        "backward.fill" => "\u{e892}", "forward.fill" => "\u{e893}",
+        "shuffle" => "\u{e8b1}", "repeat" => "\u{e8ee}", "repeat.1" => "\u{e8ed}",
+        "heart" => "\u{e006}", "heart.fill" => "\u{e00b}", "heart.slash" => "\u{e00c}",
+        "speaker.slash.fill" => "\u{e74f}", "speaker.wave.1.fill" => "\u{e993}", "speaker.wave.2.fill" => "\u{e994}",
+        "circle" => "\u{ea3a}", "play.square" => "\u{e768}",
+        "quote.bubble" => "\u{e8bd}", "sparkles.tv" => "\u{e7f4}",
+        "music.note" => "\u{e8d6}", "music.note.list" => "\u{e8fd}", "music.note.house.fill" => "\u{e8d6}",
+        "waveform" => "\u{e9e9}", "slider.vertical.3" => "\u{e9e9}",
+        "clock.arrow.circlepath" => "\u{e81c}", "folder.badge.plus" => "\u{e8f4}",
+        "arrow.uturn.backward" => "\u{e7a7}", "arrow.up.left.and.arrow.down.right" => "\u{e740}",
+        "plus.magnifyingglass" => "\u{e8a3}", "minus.magnifyingglass" => "\u{e71f}",
+        "exclamationmark.triangle.fill" => "\u{e7ba}", "exclamationmark.circle" => "\u{e783}",
+        "pin.slash" => "\u{e718}",
+        "text.badge.plus" => "\u{e710}", "text.append" => "\u{e710}",
+        "text.line.first.and.arrowtriangle.forward" => "\u{e893}",
+        "dot.radiowaves.left.and.right" => "\u{e774}",
+        "square.stack" => "\u{e8f1}", "square.grid.2x2" => "\u{e8a9}", "square.grid.3x3" => "\u{e8a9}",
+        "list.bullet" => "\u{e8fd}", "wifi.slash" => "\u{e701}",
+        "command" => "\u{2318}",
+        _ => ""
+    }
+}
+
 fn symbol(mut v: ui.View<Msg>, way: Way, key: str, name: str, box_: f32, size_: f32, weight: u8, color: ui.Color) {
     let box = way.snap(box_)
     let size = way.snap(size_)
@@ -147,6 +177,17 @@ fn symbol(mut v: ui.View<Msg>, way: Way, key: str, name: str, box_: f32, size_: 
             for k in ["b", "c"] { v.rect(k, ui.Box { w: px(w), h: px(1.6), style: v.style(ui.Style { corners: .Capsule, bg: .Some(color) }) }) }
         }
         return
+    }
+    if std.os.windows() {
+        let glyph = win_icon(name)
+        if !glyph.is_empty() {
+            let face = if name == "command" { if weight >= 2 { MEDIUM } else { REGULAR } } else { ICONS }
+            v.row(key, ui.Box { w: px(box), h: px(box), align: .Center, justify: .Center }) { v =>
+                v.text("g", glyph, v.style(ui.Style { color: .Some(color), font: ui.Font.aligned(size, face, .Center) }))
+                v.decorative()
+            }
+            return
+        }
     }
     v.system_symbol(key, name, box, size, weight, ui.IconTint.Color { color })
 }

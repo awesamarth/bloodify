@@ -87,6 +87,12 @@ pub fn sort_of(uri: str) -> Sort {
 pub const LIKED: str = "bloodify:liked"
 pub const LOCAL: str = "bloodify:local"
 
+/// What the files on this computer are called, in a sentence: "this Mac" or "this PC".
+pub fn this_pc() -> str { if std.os.windows() { "this PC" } else { "this Mac" } }
+
+/// The library's own songs: "On This Mac" or "On This PC".
+pub fn local_name() -> str { if std.os.windows() { "On This PC" } else { "On This Mac" } }
+
 /// Spotify also has a playlist that mirrors the person's Liked Songs, told by its picture. Here they are one: ours.
 pub fn Card.is_liked(c: Card) -> bool { c.uri != LIKED && c.cover.contains("/liked-songs/") }
 pub fn without_liked(cs: Vec<Card>) -> Vec<Card> { [c.clone() for c in cs if !c.is_liked()] }

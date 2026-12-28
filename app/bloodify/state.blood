@@ -335,7 +335,7 @@ pub fn State.solo_step(s: State) -> SoloStep {
         .NeedsKey | .BadKey => .Key
         .Failed(_) => .Bad
         .Unpaired => .Pair
-        .Ready => if s.solo.settled is .Unknown { .Hear } else { .Done }
+        .Ready => if !std.os.windows() && (s.solo.settled is .Unknown) { .Hear } else { .Done }
         _ => .Fetch
     }
 }

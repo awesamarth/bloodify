@@ -374,7 +374,11 @@ pub fn solo_on(silent: bool, config: soloist.Config, inbox: std.sync.Channel<ToS
                     let good = p.s.take_key(text) ?? false
                     if good { p.s.start() } else { let _ = news.try_send(.SoloKeyBad) }
                 }
-                .Listen => if !silent && (p.check is .None) {
+                .Listen => if std.os.windows() {
+                    // No capturing another program's sound on Windows yet: it plays on its own.
+                    p.hears = .No
+                    let _ = news.try_send(.Solo { state: plain(p.s.state()), hears: p.hears })
+                } else if !silent && (p.check is .None) {
                     p.hears = .Asking
                     p.looks = 0
                     let c = try { Option.Some(sound.CaptureCheck.open(MacAny.pid())?) } catch { _ => .None }

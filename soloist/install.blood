@@ -1,13 +1,20 @@
-/// Spotify's program on this Mac: fetched from Spotify, unpacked beside the old one, and used only when it bears Spotify's
-/// signature. Every build works for 90 days from the day it was built.
+/// Spotify's program on this computer: fetched from Spotify, unpacked beside the old one, and used only when it bears
+/// Spotify's signature. Every build works for 90 days from the day it was built.
 namespace soloist
 
 pub const DOWNLOAD: str = "https://soloist-builds.spotifycdn.com/soloist_release_osx_arm64.tar.gz"
+priv const DOWNLOAD_WINDOWS: str = "https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip"
 /// Spotify's Developer ID, as Apple gave it out, and this program of theirs.
 priv const SIGNER: str = "=identifier \"com.spotify.soloist\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"2FNC3A47ZF\""
 priv const LIFE_DAYS: i64 = 90
 /// Three times what it is today.
 priv const MOST_BYTES: u64 = 40_000_000
+
+/// Where Spotify publishes the build for this computer.
+pub fn archive_url() -> str { if std.os.windows() { DOWNLOAD_WINDOWS } else { DOWNLOAD } }
+
+/// What Spotify calls its program in the folder it is unpacked into.
+pub fn program_name() -> str { if std.os.windows() { "soloist.exe" } else { "soloist" } }
 
 priv fn today() -> i64 needs { std.sys.Clock } { std.time.wall_ns() / 1_000_000_000 / 86_400 }
 
@@ -38,24 +45,33 @@ priv fn last_day(version: str) -> Option<i64> {
 }
 
 /// The last day of the build in `folder`, `.None` when there is none that may be used.
-priv fn check(folder: str, signed: bool) -> Option<i64> needs { std.sys.Process, std.sys.Fs, librespot.Journal } {
-    let program = "$folder/soloist"
+priv fn check(folder: str, signed: bool) -> Option<i64> needs { std.sys.Process, std.sys.Fs, librespot.Journal, Mac } {
+    let program = "$folder/${program_name()}"
     if !(std.sys.Fs.exists(program) ?? false) { return .None }
-    if signed && tool("/usr/bin/codesign", ["--verify", "--strict", "-R", SIGNER, program.clone()]) is .None { return .None }
+    if signed {
+        if std.os.windows() {
+            if Mac.verify(std.bytes.of_str(program)) != 1 { return .None }
+        } else if tool("/usr/bin/codesign", ["--verify", "--strict", "-R", SIGNER, program.clone()]) is .None { return .None }
+    }
     last_day(tool(program, ["--version"]) ?? return .None)
 }
 
 /// Unpacks what came and puts it in the place of the old build. The one that runs is not disturbed: it goes on until it
 /// ends. Answers the new one's last day. `pub` for the test only.
-pub fn install(folder: str, packed: Vec<u8>, signed: bool) -> i64 needs { std.sys.Process, std.sys.Fs, std.sys.Clock, librespot.Journal } fails { Trouble } {
-    let (file, fresh, place) = ("$folder/new.tar.gz", "$folder/new", "$folder/program")
+pub fn install(folder: str, packed: Vec<u8>, signed: bool) -> i64 needs { std.sys.Process, std.sys.Fs, std.sys.Clock, librespot.Journal, Mac } fails { Trouble } {
+    let windows = std.os.windows()
+    let (file, fresh, place) = (if windows { "$folder/new.zip" } else { "$folder/new.tar.gz" }, "$folder/new", "$folder/program")
     let done: Option<i64> = try {
         std.sys.Fs.make_dir_all(folder)?
         std.sys.Fs.write(file, packed)?
         std.sys.Fs.remove_tree(fresh) ?? ()
         std.sys.Fs.create_dir_mode(fresh, 448)?
         // Only the three files we know, by name, and none larger than 100 MB.
-        let ok = tool("/bin/sh", ["-c", "ulimit -f 204800; exec /usr/bin/tar -xzf \"$$1\" -C \"$$2\" soloist CHANGELOG.md THIRD_PARTY_LICENSES.txt", "sh", file.clone(), fresh.clone()])
+        let ok = if windows {
+            tool("tar.exe", ["-xf", file.clone(), "-C", fresh.clone(), program_name(), "CHANGELOG.md", "THIRD_PARTY_LICENSES.txt"])
+        } else {
+            tool("/bin/sh", ["-c", "ulimit -f 204800; exec /usr/bin/tar -xzf \"$$1\" -C \"$$2\" soloist CHANGELOG.md THIRD_PARTY_LICENSES.txt", "sh", file.clone(), fresh.clone()])
+        }
         std.sys.Fs.remove(file)?
         let day = if ok is .None { Option.None } else { check(fresh, signed) }
         if day is .Some(d) {
