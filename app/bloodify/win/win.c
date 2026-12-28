@@ -19,6 +19,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <malloc.h>
 #include <string.h>
 #include <stdarg.h>
 #include <wchar.h>
@@ -802,12 +803,12 @@ uint64_t bl_resources(uint8_t *out, uint64_t room) {
     return (uint64_t)un;
 }
 
-// Megabytes in use as Task Manager's working set, and the seconds of processor time so far.
+// Megabytes committed for this process, as Activity Monitor's footprint counts them, and the seconds of processor time so far.
 double bl_memory(void) {
     PROCESS_MEMORY_COUNTERS_EX pmc;
     memset(&pmc, 0, sizeof pmc);
     if (!GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&pmc, sizeof pmc)) return 0.0;
-    return (double)pmc.WorkingSetSize / 1048576.0;
+    return (double)pmc.PrivateUsage / 1048576.0;
 }
 static uint64_t filetime_u64(FILETIME f) {
     return ((uint64_t)f.dwHighDateTime << 32) | (uint64_t)f.dwLowDateTime;
@@ -817,7 +818,7 @@ double bl_cpu(void) {
     if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0.0;
     return (double)(filetime_u64(kernel) + filetime_u64(user)) / 1e7;
 }
-// Memory that was freed but kept for later goes back to Windows.
-void bl_give_back(void) { EmptyWorkingSet(GetCurrentProcess()); }
+// Memory that was freed but kept for later goes back to Windows; unlike EmptyWorkingSet, live pages stay resident.
+void bl_give_back(void) { _heapmin(); }
 // Everything is saved: the threads that wait for the network need not be waited for.
 void bl_leave(void) { _exit(0); }
