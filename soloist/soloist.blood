@@ -241,12 +241,12 @@ priv fn run(mut s: Soloist) needs { World } {
 priv fn look_for_build(mut s: Soloist, quiet: bool) needs { World } {
     s.looked = today()
     if s.fetch is .Some(f) { librespot.Web.drop(f.h) }
-    s.fetch = .Some(Fetch { h: librespot.Web.start(librespot.Request { url: DOWNLOAD, timeout_ms: 30_000, gentle: quiet }), packed: [], quiet })
+    s.fetch = .Some(Fetch { h: librespot.Web.start(librespot.Request { url: download(), timeout_ms: 30_000, gentle: quiet }), packed: [], quiet })
     if !quiet { become(mut s, .Fetching { done: 0, total: 0 }) }
 }
 
 priv fn launch_it(mut s: Soloist, key: str) needs { World } fails { Trouble } {
-    let (data, program) = ("${s.config.folder}/data", "${s.config.folder}/program/soloist")
+    let (data, program) = ("${s.config.folder}/data", "${s.config.folder}/program/${program_name()}")
     try {
         std.sys.Fs.make_dir_all(s.config.folder)?
         std.sys.Fs.make_dir_all(s.config.cache)?
@@ -287,7 +287,8 @@ pub fn give_key(program: str, data: str, key: str) needs { Mac, std.sys.Clock } 
         code = Mac.ended(c.pid)
         if code >= 0 { break }
         hear(c, mut said)
-        if !asked && said.contains("API key: ") {
+        // Through a pipe, as on Windows, it reads the key without asking for it.
+        if !asked && (std.os.target() is .Windows || said.contains("API key: ")) {
             asked = true
             let _ = Mac.write(c.fd, std.bytes.of_str("$key\n"))
         }
@@ -394,9 +395,11 @@ priv fn try_again(mut s: Soloist, in_s: u64) needs { std.sys.Clock, std.sys.Fs }
     become(mut s, .Again { in_s })
 }
 
+priv fn how(code: i32) -> str { if code > 255 && !(std.os.target() is .Windows) { "signal ${code - 256}" } else { "code $code" } }
+
 /// It ended without being asked to.
 priv fn ended(mut s: Soloist, code: i32) needs { World } {
-    librespot.Journal.note("soloist: it ended with ${if code > 255 { "signal ${code - 256}" } else { "code $code" }}")
+    librespot.Journal.note("soloist: it ended with ${how(code)}")
     if std.sys.Clock.now() - s.began > 60 * SECOND { s.failures = 0 }
     if s.child is .Some(c) { Mac.close(c.fd) }
     s.child = .None
@@ -409,7 +412,7 @@ priv fn ended(mut s: Soloist, code: i32) needs { World } {
         return
     }
     let pauses: [u64; 3] = [2, 10, 30]
-    if s.failures == 3 { give_up(mut s, .Crashes { why: if code > 255 { "signal ${code - 256}" } else { "code $code" } }) } else {
+    if s.failures == 3 { give_up(mut s, .Crashes { why: how(code) }) } else {
         s.failures += 1
         try_again(mut s, pauses[s.failures - 1])
     }

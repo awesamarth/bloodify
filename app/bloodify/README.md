@@ -18,7 +18,9 @@ Five kinds of threads, which talk through channels only:
 
 A change shows at once and is sent after. If Spotify refuses it, it is taken back here too (`model/library.blood`).
 
-`mac/bloodify.m` is what only macOS offers: media keys and Now Playing, the menu bar, choosing a folder, moving the window, textures.
+`mac/bloodify.m` is what only macOS offers: media keys and Now Playing, the menu bar, choosing a folder, moving the window, textures. `win/bloodify.c` has the same calls for Windows.
+
+`canvas.blood` stands between the visuals' thread and the GPU: Metal on the Mac, Direct3D on Windows. The Mac's window takes each picture as a texture. On Windows the toolkit would take it only as bytes, so there it goes on a layer of its own right under the window, which leaves the place clear.
 
 ## Where it keeps things
 

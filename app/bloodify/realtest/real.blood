@@ -965,7 +965,7 @@ priv fn Run.stall(mut r: Run, ms: u64, s: bloodify.State) -> bool needs { Hand, 
 /// Spotify's download is one on this machine, its other servers are the pretended ones, and Soloist stays where it is.
 priv layer Beside(spotify: u64, build: str): librespot.Web needs { librespot.Web } {
     fn start(r: librespot.Request) -> u64 {
-        if r.url == soloist.DOWNLOAD { return librespot.Web.start(librespot.Request { url: build.clone(), method: r.method.clone(), timeout_ms: r.timeout_ms, gentle: r.gentle }) }
+        if r.url == soloist.download() { return librespot.Web.start(librespot.Request { url: build.clone(), method: r.method.clone(), timeout_ms: r.timeout_ms, gentle: r.gentle }) }
         provide { librespot.Web.Local(spotify) } { librespot.Web.start(r) }
     }
     fn talk(url: str) -> u64 { if url.starts_with("ws://") { librespot.Web.talk(url) } else { provide { librespot.Web.Local(spotify) } { librespot.Web.talk(url) } } }
@@ -1238,7 +1238,7 @@ priv fn Run.soak(mut r: Run, ms: u64, s: bloodify.State) -> bool needs { Hand, s
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, ui.WindowHost, ui.MacUnsafeHost, bloodify.MacAny, bloodify.MacWindow, visuals.metal.Mtl, std.tasks.PoolTasks, sound.Mac, librespot.MacCalls, librespot.Web.Mac, soloist.Mac, Hand } {
+    provide { std.sys.Host, ui.WindowHost, ui.MacUnsafeHost, bloodify.MacAny, bloodify.MacWindow, visuals.metal.Mtl, visuals.d3d.Gpu, std.tasks.PoolTasks, sound.Mac, librespot.MacCalls, librespot.Web.Mac, soloist.Mac, Hand } {
         let a = std.os.args()
         if a.is_empty() { return 2 }
         let port = std.num.parse_u64(std.sys.Env.var("FAKE_PORT") ?? "") ?? 0

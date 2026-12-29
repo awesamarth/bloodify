@@ -5,6 +5,7 @@ set -e
 cd "$(dirname "$0")/../.."; app=${1:-out/Bloodify.app}
 codesign --verify --strict --deep "$app"
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
+grep -q "^#define VERSION \"$version\"" app/bloodify/win/bloodify.c || { echo "app/bloodify/win/bloodify.c names another version than $version"; exit 1; }
 [ -s "$app/Contents/Resources/NOTICES.txt" ] || { echo "the licences are missing: build it again"; exit 1; }
 if strings - "$app/Contents/MacOS/Bloodify" | grep -q "$HOME"; then echo "it names a folder of this Mac"; exit 1; fi
 if otool -L "$app/Contents/MacOS/Bloodify" | tail -n +2 | grep -v "^	/System/\|^	/usr/lib/"; then echo "it needs libraries that others don't have"; exit 1; fi

@@ -2,7 +2,8 @@
 /// signature. Every build works for 90 days from the day it was built.
 namespace soloist
 
-pub const DOWNLOAD: str = "https://soloist-builds.spotifycdn.com/soloist_release_osx_arm64.tar.gz"
+pub fn download() -> str { "https://soloist-builds.spotifycdn.com/${if std.os.target() is .Windows { "soloist_release_windows_x86_64.zip" } else { "soloist_release_osx_arm64.tar.gz" }}" }
+priv fn program_name() -> str { if std.os.target() is .Windows { "soloist.exe" } else { "soloist" } }
 /// Spotify's Developer ID, as Apple gave it out, and this program of theirs.
 priv const SIGNER: str = "=identifier \"com.spotify.soloist\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"2FNC3A47ZF\""
 priv const LIFE_DAYS: i64 = 90
@@ -12,7 +13,25 @@ priv const MOST_BYTES: u64 = 40_000_000
 priv fn today() -> i64 needs { std.sys.Clock } { std.time.wall_ns() / 1_000_000_000 / 86_400 }
 
 /// Runs a small helper and answers what it said; `.None` when it failed.
-priv fn tool(program: str, args: Vec<str>) -> Option<str> needs { std.sys.Process, librespot.Journal } {
+priv fn tool(program: str, args: Vec<str>) -> Option<str> needs { Mac, std.sys.Clock, std.sys.Process, librespot.Journal } {
+    if std.os.target() is .Windows {
+        // Our own way to run something: the other one would open a black window for it.
+        let words: Vec<str> = [program.clone()]
+        for a in args { words.push(a.clone()) }
+        let .Some(c) = launch(words) else { return .None }
+        let (said, code) = ("", -1i32)
+        for _ in 0u64..3000 {
+            code = Mac.ended(c.pid)
+            hear(c, mut said)
+            if code >= 0 { break }
+            std.sys.Clock.sleep(std.time.millis(10))
+        }
+        if code < 0 { Mac.kill(c.pid, 9) }
+        Mac.close(c.fd)
+        if code == 0 { return .Some(said) }
+        librespot.Journal.note("soloist: $program says no")
+        return .None
+    }
     let c = std.sys.command(program)
     for a in args { std.sys.arg(mut c, a) }
     std.sys.timeout(mut c, 30_000_000_000)
@@ -38,16 +57,16 @@ priv fn last_day(version: str) -> Option<i64> {
 }
 
 /// The last day of the build in `folder`, `.None` when there is none that may be used.
-priv fn check(folder: str, signed: bool) -> Option<i64> needs { std.sys.Process, std.sys.Fs, librespot.Journal } {
-    let program = "$folder/soloist"
+priv fn check(folder: str, signed: bool) -> Option<i64> needs { Mac, std.sys.Clock, std.sys.Process, std.sys.Fs, librespot.Journal } {
+    let program = "$folder/${program_name()}"
     if !(std.sys.Fs.exists(program) ?? false) { return .None }
-    if signed && tool("/usr/bin/codesign", ["--verify", "--strict", "-R", SIGNER, program.clone()]) is .None { return .None }
+    if std.os.target() is .Windows { if signed && Mac.signed(program, "Spotify AB") != 1 { return .None } } else if signed && tool("/usr/bin/codesign", ["--verify", "--strict", "-R", SIGNER, program.clone()]) is .None { return .None }
     last_day(tool(program, ["--version"]) ?? return .None)
 }
 
 /// Unpacks what came and puts it in the place of the old build. The one that runs is not disturbed: it goes on until it
 /// ends. Answers the new one's last day. `pub` for the test only.
-pub fn install(folder: str, packed: Vec<u8>, signed: bool) -> i64 needs { std.sys.Process, std.sys.Fs, std.sys.Clock, librespot.Journal } fails { Trouble } {
+pub fn install(folder: str, packed: Vec<u8>, signed: bool) -> i64 needs { Mac, std.sys.Process, std.sys.Fs, std.sys.Clock, librespot.Journal } fails { Trouble } {
     let (file, fresh, place) = ("$folder/new.tar.gz", "$folder/new", "$folder/program")
     let done: Option<i64> = try {
         std.sys.Fs.make_dir_all(folder)?
@@ -55,13 +74,15 @@ pub fn install(folder: str, packed: Vec<u8>, signed: bool) -> i64 needs { std.sy
         std.sys.Fs.remove_tree(fresh) ?? ()
         std.sys.Fs.create_dir_mode(fresh, 448)?
         // Only the three files we know, by name, and none larger than 100 MB.
-        let ok = tool("/bin/sh", ["-c", "ulimit -f 204800; exec /usr/bin/tar -xzf \"$$1\" -C \"$$2\" soloist CHANGELOG.md THIRD_PARTY_LICENSES.txt", "sh", file.clone(), fresh.clone()])
+        let ok = if std.os.target() is .Windows { tool("%SystemRoot%/System32/tar.exe", ["-xf", file.clone(), "-C", fresh.clone(), "soloist.exe", "CHANGELOG.md", "THIRD_PARTY_LICENSES.txt"]) } else { tool("/bin/sh", ["-c", "ulimit -f 204800; exec /usr/bin/tar -xzf \"$$1\" -C \"$$2\" soloist CHANGELOG.md THIRD_PARTY_LICENSES.txt", "sh", file.clone(), fresh.clone()]) }
         std.sys.Fs.remove(file)?
         let day = if ok is .None { Option.None } else { check(fresh, signed) }
         if day is .Some(d) {
             if d < today() { fail Trouble.Expired }
-            std.sys.Fs.remove_tree(place) ?? ()
-            std.sys.Fs.rename(fresh, place)?
+            if std.os.target() is .Windows { replace(folder, fresh, place)? } else {
+                std.sys.Fs.remove_tree(place) ?? ()
+                std.sys.Fs.rename(fresh, place)?
+            }
         } else { std.sys.Fs.remove_tree(fresh)? }
         day
     } catch {
@@ -70,4 +91,21 @@ pub fn install(folder: str, packed: Vec<u8>, signed: bool) -> i64 needs { std.sy
         e => fail e,
     }
     done ?? fail .NotSpotifys
+}
+
+/// On Windows a program that runs can't be removed, but moved aside; it goes the next time. And who looks into every new file,
+/// such as a virus scanner, holds it for a moment.
+priv fn replace(folder: str, fresh: str, place: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let old = "$folder/old"
+    std.sys.Fs.remove_tree(old) ?? ()
+    if std.sys.Fs.exists(place)? { patient(place, old)? }
+    patient(fresh, place)?
+    std.sys.Fs.remove_tree(old) ?? ()
+}
+priv fn patient(from: str, to: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    for _ in 0u64..30 {
+        if (try std.sys.Fs.rename(from, to)).is_ok() { return }
+        std.sys.Clock.sleep(std.time.millis(100))
+    }
+    std.sys.Fs.rename(from, to)?
 }

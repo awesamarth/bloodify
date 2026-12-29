@@ -9,6 +9,8 @@ pub shareable extern service Mac {
     priv fn file_seek(file: u64, frame: u64) -> i32 = "sm_file_seek"
 
     priv fn speaker_new(room: u64) -> u64 = "sm_speaker_new"
+    /// Windows only.
+    priv fn speaker_raw(s: u64) = "sm_speaker_raw"
     priv fn speaker_connect(s: u64) -> i32 = "sm_speaker_connect"
     priv fn speaker_free(s: u64) = "sm_speaker_free"
     priv fn speaker_write(s: u64, samples: [f32]) -> u64 = "sm_speaker_write"

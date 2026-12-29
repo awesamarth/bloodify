@@ -1036,7 +1036,7 @@ priv fn State.right_click(mut s: State, move on: Spot, x: f32, y: f32) {
         let local = one.is_local()
         let liked = s.lib.liked.contains(d.songs[0])
         if !local { items.push(Choice { label: "Add to playlist", symbol: "plus", act: .AddTo, more: true }) }
-        if on is .Row(_) && s.open_list() is .Some(l) && l.can_edit && l.uri != LIKED { items.push(Choice { label: "Remove from this playlist", symbol: "minus.circle", act: .Remove, keys: "⌫" }) }
+        if on is .Row(_) && s.open_list() is .Some(l) && l.can_edit && l.uri != LIKED { items.push(Choice { label: "Remove from this playlist", symbol: "minus.circle", act: .Remove, keys: key_on("⌫") }) }
         if !local { items.push(Choice { label: if liked { "Remove from Liked Songs" } else { "Save to Liked Songs" }, symbol: if liked { "heart.slash" } else { "heart" }, act: .Like }) }
         if !(on is .Now) {
             items.push(Choice { label: "Play next", symbol: "text.line.first.and.arrowtriangle.forward", act: .PlayNext })
@@ -1053,7 +1053,7 @@ priv fn State.right_click(mut s: State, move on: Spot, x: f32, y: f32) {
             items.push(Choice { label: "View credits", symbol: "info.circle", act: .Credits })
             items.push(Choice { label: "Copy link", symbol: "link", act: .CopyLink, line: true })
         }
-        if d.songs.len() == 1 && local { items.push(Choice { label: "Show in the Finder", symbol: "folder", act: .Reveal, line: true }) }
+        if d.songs.len() == 1 && local { items.push(Choice { label: on_pc("Show in the Finder"), symbol: "folder", act: .Reveal, line: true }) }
     }
     if items.is_empty() { return }
     s.drag = .None

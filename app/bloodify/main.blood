@@ -28,11 +28,20 @@ pub struct Mode {
     pub h: f32 = 820.0
 }
 
+/// Where the system keeps such things: what the app remembers, and what may go at any time.
+priv fn usual_dirs() -> (str, str) needs { std.sys.Env } {
+    if std.os.target() is .Windows {
+        let home = std.sys.Env.var("LOCALAPPDATA") ?? "."
+        return ("$home/Bloodify", "$home/Bloodify/cache")
+    }
+    let home = std.sys.Env.var("HOME") ?? "/tmp"
+    ("$home/Library/Application Support/Bloodify", "$home/Library/Caches/Bloodify")
+}
+
 struct Dirs { state: str, cache: str, visuals: str, covers: str, fonts: str, made_up: str }
 
 priv fn dirs(m: Mode) -> Dirs needs { std.sys.Env, std.sys.Fs, MacWindow } {
-    let home = std.sys.Env.var("HOME") ?? "/tmp"
-    let (state, cache) = if m.home.is_empty() { ("$home/Library/Application Support/Bloodify", "$home/Library/Caches/Bloodify") } else { (m.home.clone(), "${m.home}/cache") }
+    let (state, cache) = if m.home.is_empty() { usual_dirs() } else { (m.home.clone(), "${m.home}/cache") }
     let b: [u8; 1024] = [0; 1024]
     let n = MacWindow.resources(mut b)
     let res = std.text.from_utf8_lossy(b[0..n])
@@ -76,7 +85,7 @@ struct Lines {
 }
 
 /// `each` is called in every round with the milliseconds since the start and answers whether to go on; tests use it.
-pub fn run_app(move mode: Mode, each: (u64, State) -> bool) -> u8 needs { librespot.World, librespot.MacCalls, soloist.Mac, std.sys.Process, MacAny, MacWindow, ui.WindowHost, ui.MacUnsafeHost, visuals.metal.Mtl, sound.Mac, std.tasks.Tasks, std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+pub fn run_app(move mode: Mode, each: (u64, State) -> bool) -> u8 needs { librespot.World, librespot.MacCalls, soloist.Mac, std.sys.Process, MacAny, MacWindow, ui.WindowHost, ui.MacUnsafeHost, visuals.metal.Mtl, visuals.d3d.Gpu, sound.Mac, std.tasks.Tasks, std.sys.Env, std.sys.Fs, std.sys.Stdio } {
     let began = std.sys.Clock.now()
     let d = dirs(mode)
     let news: std.sync.Channel<News> = std.sync.Channel.unbounded()
@@ -118,7 +127,7 @@ pub fn run_app(move mode: Mode, each: (u64, State) -> bool) -> u8 needs { libres
         let t3 = fork { provide { std.tasks.PoolTasks } { work_on(d.covers, d.made_up, chores, painted, news) { MacAny.wake() } } }
         let t4 = fork { provide { std.tasks.PoolTasks } { work_on(d.covers, d.made_up, chores, painted, news) { MacAny.wake() } } }
         let t5 = fork { solo_on(quiet, soloist.Config { folder: "${d.state}/soloist", cache: "${d.cache}/soloist", entry: if quiet { "Bloodify Soloist test" } else { "Bloodify Soloist" }, testing: quiet }, solo, news, told, now, ring) { MacAny.wake() } }
-        let t7 = fork { provide { visuals.metal.Mtl } { screen_on(d.visuals, screen, news, now, ring, frame) { MacAny.wake() } } }
+        let t7 = fork { provide { visuals.metal.Mtl, visuals.d3d.Gpu } { screen_on(d.visuals, screen, news, now, ring, frame) { MacAny.wake() } } }
 
         if s.place is .List(u) { let _ = library.try_send(.Ask(.List(u.clone()))) }
         s.tell_volume()
@@ -150,8 +159,9 @@ pub fn run_app(move mode: Mode, each: (u64, State) -> bool) -> u8 needs { libres
 priv fn window_loop(
     mode: Mode, d: Dirs, mut s: State, began: u64, news: std.sync.Channel<News>, told: std.sync.Channel<Told>, deck: std.sync.Channel<ToPlayer>, late: std.sync.Channel<ToPlayer>, library: std.sync.Channel<ToLibrary>, chores: std.sync.Channel<Chore>,
     painted: std.sync.Channel<Painted>, screen: std.sync.Channel<ToScreen>, solo: std.sync.Channel<ToSolo>, now: std.sync.Mutex<Now>, frame: std.sync.Mutex<Frame>, each: (u64, State) -> bool,
-) -> u8 needs { MacAny, MacWindow, ui.WindowHost, ui.MacUnsafeHost, std.sys.Clock, std.sys.Stdio } {
+) -> u8 needs { MacAny, MacWindow, visuals.d3d.Gpu, ui.WindowHost, ui.MacUnsafeHost, std.sys.Clock, std.sys.Stdio } {
     let bare = mode.quiet && !mode.window
+    let ticks = bare || !(std.os.target() is .MacOs)
     MacWindow.before()
     let r = if bare { ui.app.Runner.open_headless<ui.app.Main, Msg>() } else { ui.app.Runner.open<ui.app.Main, Msg>() }
     defer r.close()
@@ -163,10 +173,11 @@ priv fn window_loop(
     let turns: u64 = 0
     let script: u64 = 0
     let slot = ui.ExternalSlot { raw: 1 }
+    let sheet: Vec<u8> = []
     let told_time = false
     let owed = false
     let pulled = false
-    let ticked = false
+    let ticked: i64 = 0
     let zoomed: f32 = 1.0
     let followed = false
     let base: (u64, f64, u64) = (0, 0.0, 0)
@@ -204,15 +215,15 @@ priv fn window_loop(
         }
         s.today_ms = std.time.wall_ns() / 1_000_000
         s.hour = if (try std.time.local(std.time.Timestamp { ns: std.time.wall_ns() })).ok() is .Some(z) { z.time.hour.to_u64() } else { 20 }
-        let line = s.line_of_mac(bare || mode.hidden)
+        let line = s.line_of_mac(bare || mode.hidden || ticks)
         let line_new = line != look.apart
         if line_new {
             MacWindow.line(line | look.apart, s.play.at_ms.to_f64(), s.total().to_f64(), 0.0, s.zoom.to_f64(), std.bytes.of_str("${d.fonts}/geist-regular.ttf"))
             look.apart = line
             r.invalidate(ui.app.MAIN)
         }
-        // Without a window nobody else asks for a look at the song.
-        let ticking = bare && s.play.on && !s.play.loading && !s.stage && !mode.hidden && MacAny.visible() != 0
+        // Without a window, or without layers above it, nobody else asks for a look at the song.
+        let tick = if ticks && !mode.hidden && MacAny.visible() != 0 { s.tick_ms(look.under) } else { 0 }
         if look.wide_since > 0 {
             look.wide = std.f32.min(((t - look.wide_since) / 1_000_000).to_f32() / 220.0, 1.0)
             if look.wide >= 1.0 { look.wide_since = 0 }
@@ -231,7 +242,7 @@ priv fn window_loop(
                 if s.solo.open && (s.solo.state is .Unpaired) { sh.every("pair", std.time.seconds(1), .SoloWaited) }
                 if fading { sh.every("fade", std.time.millis(8), .Nothing) }
                 if s.play.loading { sh.every("load", std.time.seconds(1), .Waited) }
-                if ticking { sh.every("clock", std.time.millis(if bare { 250 } else { 125 }), .Tick) }
+                if tick > 0 { sh.every("clock$tick", std.time.millis(tick), .Tick) }
             },
             { _id, s, mut v => draw(mut v, look, s) },
             { mut s, move m, mut c => on(mut s, move m, mut c) },
@@ -390,10 +401,19 @@ priv fn window_loop(
         l.follow(mut s, look, screen, mode.quiet)
 
         // The visual's newest picture
+        let under = s.stage && frame.with { mut f => f.under }
+        if under != look.under {
+            look.under = under
+            changed = true
+        }
         if s.stage {
             let new = frame.with { mut f =>
                 if f.n != l.seen_frame && f.texture != 0 {
-                    let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.bind_external(slot, .MetalTexture, f.texture, true) }
+                    if std.os.target() is .Windows {
+                        // Without a layer under the window, as in tests: its bytes.
+                        if sheet.len() != f.w * f.h * 4 { sheet = Vec.filled(f.w * f.h * 4, 0) }
+                        if visuals.d3d.Gpu.sheet_read(f.texture, mut sheet) == 1 { let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.upload_external(slot, sheet, f.w, f.h, .Bgra8) } }
+                    } else { let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.bind_external(slot, .MetalTexture, f.texture, true) } }
                     l.seen_frame = f.n
                     true
                 } else { false }
@@ -405,6 +425,7 @@ priv fn window_loop(
         } else if !look.visual.is_none() {
             // The window would hold on to the last picture, as large as itself.
             look.visual = ui.ImageId.none()
+            sheet = []
             let _ = r.with_window(ui.app.MAIN) { mut w => let _ = w.clear_external(slot) }
         }
 
@@ -427,7 +448,7 @@ priv fn window_loop(
         }
         // Nothing is drawn for a window that nobody sees; it is drawn once when it is seen again.
         // The clock's wish is only heard when the window is drawn.
-        let wants_ticks = bare && s.play.on && !s.play.loading && !s.stage && !mode.hidden && MacAny.visible() != 0
+        let wants_ticks = if ticks && !mode.hidden && MacAny.visible() != 0 { s.tick_ms(look.under) } else { 0 }
         if wants_ticks != ticked {
             ticked = wants_ticks
             r.invalidate(ui.app.MAIN)
@@ -486,6 +507,13 @@ priv fn State.line_of_mac(s: State, bare: bool) -> i32 needs { MacWindow } {
     if s.menu is .Some(_) || s.side_menu || s.adder is .Some(_) || s.palette is .Some(_) || s.dialog is .Some(_) || s.tip.shown || s.drag is .Some(d) && d.live { return 0 }
     let y = MacWindow.pointer_up() / s.zoom.to_f64()
     (if s.play.held is .Some(_) || y > 74.0 && y < 98.0 { 0 } else { 1 }) + (if s.w >= 1200.0 { 2 } else { 0 })
+}
+/// How often the song's place is drawn anew where no layer does it, in ms; 0 for never.
+fn State.tick_ms(s: State, under: bool) -> i64 {
+    if !s.play.on || s.play.loading { return 0 }
+    if !s.stage { return 250 }
+    // The visuals wake the window with each picture that it has to take itself.
+    if !under { 0 } else if s.stage_words { 50 } else if s.awake { 250 } else { 0 }
 }
 priv fn State.total(s: State) -> u64 { if s.song_now() is .Some(x) { x.ms } else { 0 } }
 
@@ -590,9 +618,9 @@ pub fn pretend_on(inbox: std.sync.Channel<ToLibrary>, news: std.sync.Channel<New
 pub const KEEP_SONGS: u64 = 500_000_000
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.tasks.PoolTasks, sound.Mac, librespot.MacCalls, librespot.Web.Mac, librespot.Vault.Mac("Bloodify", false), soloist.Mac, ui.WindowHost, ui.MacUnsafeHost, MacAny, Trail, MacWindow, visuals.metal.Mtl } {
+    provide { std.sys.Host, std.tasks.PoolTasks, sound.Mac, librespot.MacCalls, librespot.Web.Mac, librespot.Vault.Mac("Bloodify", false), soloist.Mac, ui.WindowHost, ui.MacUnsafeHost, MacAny, Trail, MacWindow, visuals.metal.Mtl, visuals.d3d.Gpu } {
         if MacWindow.alone() == 0 { return 0 }
-        let songs = "${std.sys.Env.var("HOME") ?? "/tmp"}/Library/Caches/Bloodify/songs"
+        let songs = "${usual_dirs().1}/songs"
         provide { librespot.Disk.Mac(songs, KEEP_SONGS) } { run_app(Mode {}, { _ms, _s => true }) }
     }
 }

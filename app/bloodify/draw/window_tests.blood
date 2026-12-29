@@ -355,14 +355,15 @@ test "in the panel only keys that work there are named; the app names them all" 
     let app = State {}
     let panel = State { in_panel: true }
     let named = [h.keys.clone() for h in commands(panel) if !h.keys.is_empty()]
-    assert named == ["Space", "V", "⌘→", "⌘←", "S", "R", "P", "L", "Q", "E", "/", "M", "⌘Z", "⌃⌘F", "?"]
+    assert named == [key_on(k) for k in ["Space", "V", "⌘→", "⌘←", "S", "R", "P", "L", "Q", "E", "/", "M", "⌘Z", "⌃⌘F", "?"]]
     // The commands themselves are all there.
     assert commands(panel).len() == commands(app).len() && [h.label.clone() for h in commands(panel)] == [h.label.clone() for h in commands(app)]
     for label in ["New playlist", "Back", "Forward", "Settings"] { assert panel.key_here(key_of(label)).is_empty() && !app.key_here(key_of(label)).is_empty() }
-    assert panel.key_here(key_of("Commands")) == "K" && app.key_here(key_of("Commands")) == "⌘K"
-    for label in ["Play", "Next", "Previous", "Shuffle", "Repeat", "Mute", "Add to playlist", "Lyrics", "Queue", "Equalizer", "Now playing", "Visualizer", "Find in this list", "Full screen", "Sliders", "The next visual", "Delete"] { assert !key_of(label).is_empty() && panel.key_here(key_of(label)) == key_of(label) }
+    assert panel.key_here(key_of("Commands")) == "K" && app.key_here(key_of("Commands")) == key_on("⌘K")
+    for label in ["Play", "Next", "Previous", "Shuffle", "Repeat", "Mute", "Add to playlist", "Lyrics", "Queue", "Equalizer", "Now playing", "Visualizer", "Find in this list", "Full screen", "Sliders", "The next visual", "Delete"] { assert !key_of(label).is_empty() && panel.key_here(key_of(label)) == key_on(key_of(label)) }
     // As Settings writes them.
-    assert panel.key_here("⌘ K") == "K" && panel.key_here("⌘ +  ⌘ −  ⌘ 0") == "" && panel.key_here("⌘ ↑  ⌘ ↓") == "⌘ ↑  ⌘ ↓" && app.key_here("⌘ K") == "⌘ K"
+    assert panel.key_here("⌘ K") == "K" && panel.key_here("⌘ +  ⌘ −  ⌘ 0") == "" && panel.key_here("⌘ ↑  ⌘ ↓") == key_on("⌘ ↑  ⌘ ↓") && app.key_here("⌘ K") == key_on("⌘ K")
+    if std.os.target() is .Windows { assert key_on("⌘K") == "Ctrl+K" && key_on("⌘ ↑") == "Ctrl ↑" && key_on("⌃⌘F") == "F11" && on_pc("On This Mac") == "On This PC" }
 }
 
 test "a line of the words breaks where it may, whole, and no row is wider than the panel" {
@@ -532,4 +533,19 @@ test "a song that Soloist begins stays mute" {
     let loud: f32 = -1.0
     while std.Result.ok(solo.try_recv()) is .Some(m) { if m is .Player(.Order { o: .Volume(x), .. }) { loud = x } }
     assert loud == 0.0
+}
+
+test "the clock ticks only where it is seen" {
+    let s = State {}
+    assert s.tick_ms(false) == 0
+    s.play.on = true
+    assert s.tick_ms(false) == 250
+    // Pictures that the window takes wake it anyway; those that lie under it don't.
+    s.stage = true
+    s.awake = true
+    assert s.tick_ms(false) == 0 && s.tick_ms(true) == 250
+    s.awake = false
+    assert s.tick_ms(true) == 0
+    s.stage_words = true
+    assert s.tick_ms(true) == 50
 }

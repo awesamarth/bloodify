@@ -35,6 +35,9 @@ beside it. It has no keys, names, titles or addresses in it.
 - **It ends with us**, also when we crash: its terminal hangs up. One that will not go is ended at the next start.
 - **After five minutes without music** it is stopped, as it wakes the processor all the time. `play` starts it again.
 
+**On Windows** (`win/run.c`) the program must bear a signature that Windows trusts and that names Spotify AB; the key goes through a
+pipe; and it lives in a job of ours, which ends it however we end. `fake/test-windows.sh` goes through it all with a made-up Soloist.
+
 What it can not do, for lack of a word in Spotify's interface: remove or move songs in the queue, choose the quality.
 It says which quality plays.
 

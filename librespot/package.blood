@@ -5,6 +5,11 @@ Package {
     deps: [Dep { name: "proto", source: .Blood, caps: [] }]
     ffi: Ffi {
         symbols: ["bm_*"]
+        windows: Link {
+            c_sources: ["win/win.c"]
+            c_flags: ["-std=c23", "-O2", "-Wall", "-Wextra", "-DWIN32_LEAN_AND_MEAN", "-DUNICODE", "-DCOBJMACROS"]
+            libs: ["winhttp", "crypt32"]
+        }
         macos: Link {
             c_sources: ["mac/mac.m"]
             c_flags: ["-fobjc-arc", "-Wall", "-Wextra", "-Wno-unused-parameter"]

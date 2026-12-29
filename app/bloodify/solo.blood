@@ -67,7 +67,7 @@ priv fn plain(s: soloist.State) -> SoloState {
         .Starting | .Again { .. } => .Starting
         .Unpaired => .Unpaired
         .Ready { .. } | .Resting => .Ready
-        .Failed(t) => if t is .KeyRefused { .BadKey } else { .Failed(t.message()) }
+        .Failed(t) => if t is .KeyRefused { .BadKey } else { .Failed(on_pc(t.message())) }
     }
 }
 
@@ -97,7 +97,7 @@ priv fn Solo.hear(mut p: Solo, ring: std.sync.Mutex<Ring>) needs { SoloWorld } {
         return
     }
     p.tapped = pid
-    let s = try { Option.Some(sound.Speaker.open(sound.ROOM * 2)?) } catch { _ => .None }
+    let s = try { Option.Some(sound.Speaker.open(sound.ROOM * 2, true)?) } catch { _ => .None }
     let t = try { Option.Some(sound.Tap.open(pid)?) } catch { _ => .None }
     let _none = std.mem.replace(mut p.speaker, move s)
     if move _none is .Some(x) { sound.Speaker.close(move x) }
@@ -270,7 +270,7 @@ priv fn Solo.look(mut p: Solo, news: std.sync.Channel<News>, told: std.sync.Chan
                         p.s.repeat(.Off)
                         p.level()
                     }
-                    .Failed(t) => if p.ticket != 0 && p.on { let _ = told.try_send(.Failed { ticket: p.ticket, why: t.message(), passing: true, refused: .No }) }
+                    .Failed(t) => if p.ticket != 0 && p.on { let _ = told.try_send(.Failed { ticket: p.ticket, why: on_pc(t.message()), passing: true, refused: .No }) }
                     .Again { .. } => if p.begun {
                         // It fell over: the song goes on where it was.
                         p.stale = []

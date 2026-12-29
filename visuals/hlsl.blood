@@ -1,0 +1,180 @@
+namespace visuals
+
+// The Metal version of a visual, rewritten for Direct3D's compiler. The two languages are near enough for that: what the
+// `shader` package writes is plain, one statement a line, with names of its own for everything that isn't built in.
+
+priv const HLSL_HEAD: str = "cbuffer Frame : register(b0) { float2 ff_resolution; float ff_time; float ff_dpr; float2 ff_pointer; float ff_seed; float ff_past; };
+Buffer<float> vis_heard : register(t1);
+Texture2D<float4> vis_last : register(t0);
+SamplerState vis_smooth : register(s0);
+#define select(a, b, c) ((c) ? (b) : (a))
+#define _s_add(a, b) ((a) + (b))
+#define _s_sub(a, b) ((a) - (b))
+#define _s_mul(a, b) ((a) * (b))
+#define _s_neg(a) (-(a))
+#define _s_dot(a, b) dot(a, b)
+#define asinh(x) log((x) + sqrt((x) * (x) + 1.0f))
+#define acosh(x) log((x) + sqrt((x) * (x) - 1.0f))
+#define atanh(x) (0.5f * log((1.0f + (x)) / (1.0f - (x))))
+#define EACH(F) F(float) F(float2) F(float3) F(float4)
+#define EACH_I(F) F(int) F(int2) F(int3) F(int4)
+#define EACH_U(F) F(uint) F(uint2) F(uint3) F(uint4)
+#define MIXED(F) F(float2, float) F(float3, float) F(float4, float)
+#define MIXED_I(F) F(int2, int) F(int3, int) F(int4, int) F(uint2, uint) F(uint3, uint) F(uint4, uint)
+// The compiler takes a power of less than nothing for no number; Metal answers for whole powers, and 2 is the usual one.
+#define F1(T) T vis_pow(T a, T b) { return pow(abs(a), b); } T _s_mod(T a, T b) { return a - b * trunc(a / b); } T _s_sign(T x) { return (T)sign(x); }
+EACH(F1)
+#define F2(T) T _s_div(T a, T b) { T z = (T)(b == 0) | ((T)(a == -2147483647 - 1) & (T)(b == -1)); return a / (z ? (T)1 : b); } T _s_mod(T a, T b) { T z = (T)(b == 0) | ((T)(a == -2147483647 - 1) & (T)(b == -1)); return a % (z ? (T)1 : b); } T _s_sign(T x) { return (T)sign(x); } T _s_flb(T x) { return (T)firstbithigh(x); }
+EACH_I(F2)
+#define F3(T) T _s_div(T a, T b) { return a / (b == 0u ? (T)1u : b); } T _s_mod(T a, T b) { return a % (b == 0u ? (T)1u : b); } T _s_flb(T x) { return firstbithigh(x); }
+EACH_U(F3)
+#define F4(T, S) T _s_mod(T a, S b) { return _s_mod(a, (T)b); } T _s_mod(S a, T b) { return _s_mod((T)a, b); }
+MIXED(F4) MIXED_I(F4)
+#define F5(T, S) T _s_div(T a, S b) { return _s_div(a, (T)b); } T _s_div(S a, T b) { return _s_div((T)a, b); }
+MIXED_I(F5)
+float _s_len(float x) { return abs(x); } float _s_len(float2 x) { return length(x); } float _s_len(float3 x) { return length(x); } float _s_len(float4 x) { return length(x); }
+float _s_dist(float a, float b) { return abs(a - b); } float _s_dist(float2 a, float2 b) { return distance(a, b); } float _s_dist(float3 a, float3 b) { return distance(a, b); } float _s_dist(float4 a, float4 b) { return distance(a, b); }
+int _s_i32(float x) { return isnan(x) ? 0 : (x >= 2147483648.0f ? 0x7fffff80 : (x <= -2147483648.0f ? (-2147483647 - 1) : (int)x)); }
+int2 _s_i32(float2 x) { return int2(_s_i32(x.x), _s_i32(x.y)); } int3 _s_i32(float3 x) { return int3(_s_i32(x.xy), _s_i32(x.z)); } int4 _s_i32(float4 x) { return int4(_s_i32(x.xy), _s_i32(x.zw)); }
+uint _s_u32(float x) { return (isnan(x) || x <= 0.0f) ? 0u : (x >= 4294967296.0f ? 0xffffff00u : (uint)x); }
+uint2 _s_u32(float2 x) { return uint2(_s_u32(x.x), _s_u32(x.y)); } uint3 _s_u32(float3 x) { return uint3(_s_u32(x.xy), _s_u32(x.z)); } uint4 _s_u32(float4 x) { return uint4(_s_u32(x.xy), _s_u32(x.zw)); }
+float vis_float(uint i) { return vis_heard[i]; }
+float2 vis_waves(float x) {
+  float i = clamp(x, 0.0f, 1.0f) * 255.0f; uint a = (uint)i; uint b = min(a + 1u, 255u);
+  return lerp(float2(vis_float(128u + a * 2u), vis_float(129u + a * 2u)), float2(vis_float(128u + b * 2u), vis_float(129u + b * 2u)), frac(i));
+}
+float vis_past(float x, float seconds) {
+  float i = clamp(x, 0.0f, 1.0f) * 63.0f;
+  float r = clamp(seconds * 43.06640625f - ff_past, 0.0f, 126.0f);
+  uint a = (uint)i; uint b = min(a + 1u, 63u); uint t = 640u + (uint)r * 64u; uint u = t + 64u;
+  return lerp(lerp(vis_float(t + a), vis_float(t + b), frac(i)), lerp(vis_float(u + a), vis_float(u + b), frac(i)), frac(r));
+}
+float4 vis_glow(float2 uv, float size) {
+  float2 full; float levels;
+  vis_last.GetDimensions(0, full.x, full.y, levels);
+  float lod = clamp(log2(max(size * min(full.x, full.y), 1.0f)), 0.0f, levels - 1.0f);
+  float2 s = exp2(lod) / full * 0.53f;
+  float2 t = float2(s.x, -s.y);
+  return (vis_last.SampleLevel(vis_smooth, uv + s, lod) + vis_last.SampleLevel(vis_smooth, uv - s, lod)
+    + vis_last.SampleLevel(vis_smooth, uv + t, lod) + vis_last.SampleLevel(vis_smooth, uv - t, lod)) * 0.25f;
+}
+"
+
+/// What each word of Metal's is called there, longest first where one is in another.
+priv const HLSL_WORDS: [(str, str); 24] = [
+    ("_f.last.sample(vis_smooth, v0, level(0.0f))", "vis_last.SampleLevel(vis_smooth, v0, 0.0f)"),
+    ("_f.", "ff_"), ("_p.", "pp_"),
+    ("(constant Frame &_f, ", "("), ("(constant Frame &_f)", "()"), (", constant Frame &_f", ""),
+    ("(constant Params &_p, ", "("), ("(constant Params &_p)", "()"), (", constant Params &_p", ""),
+    ("(_f, ", "("), ("(_f)", "()"), (", _f", ""),
+    ("(_p, ", "("), ("(_p)", "()"), (", _p", ""),
+    ("thread uint &_b", "inout uint _b"), ("thread uint _b", "uint _b"),
+    ("mix(", "lerp("), ("fract(", "frac("), ("pow(", "vis_pow("), ("rint(", "round("),
+    ("popcount(", "countbits("), ("reverse_bits(", "reversebits("), ("for (;", "[loop] for (;"),
+]
+
+/// The visual for Direct3D: `vis_vs`, `vis_ps`; buffers 0 (`pack_frame`) and 1 (`pack`), the last picture as
+/// texture 0 and what the ear packs as texture 1 (in a constant buffer the compiler took ten times as long).
+pub fn Visual.hlsl(v: Visual) -> str { hlsl_of(v.msl) }
+
+priv fn hlsl_of(msl: str) -> str {
+    let out: str = HLSL_HEAD.clone()
+    // The settings, each at the place where they are packed.
+    let from = msl.find("struct alignas(16) Params {") ?? 0
+    let types: Vec<(str, str)> = []
+    let body: str = ""
+    let inside = false
+    let within = 0u8 // 0 before the visual's own code, 1 in it, 2 past it, 3 in the way in
+    out.push("cbuffer Params : register(b1) {\n")
+    for line in msl[from..msl.len()].clone().split("\n") {
+        if line.starts_with("struct alignas(16) Params") {
+            inside = true
+            continue
+        }
+        if inside {
+            if line.starts_with("}") {
+                inside = false
+                continue
+            }
+            let words = line.trim().replace(";", "").split(" ")
+            if words.len() >= 2 { types.push((words[words.len() - 2].replace("packed_", ""), words[words.len() - 1].clone())) }
+            continue
+        }
+        if line.starts_with("static_assert(__builtin_offsetof(Params, ") {
+            let name = line[41..line.find(")") ?? line.len()].clone()
+            let at = std.num.parse_u64(line[(line.find("== ") ?? 0) + 3..line.find(", \"") ?? line.len()]) ?? 0
+            for t in types { if t.1 == name { out.push("  ${t.0} pp_$name : packoffset(c${at / 16}.${["x", "y", "z", "w"][at / 4 % 4]});\n") } }
+            continue
+        }
+        if within == 0 && (line.starts_with("constant ") || line.starts_with("static ") && !line.starts_with("static inline")) { within = 1 }
+        if line.starts_with("vertex ") { within = 2 }
+        if line.starts_with("fragment float4 vis_fs(") {
+            within = 3
+            body.push("float4 vis_vs(uint i : SV_VertexID) : SV_Position { return float4(float2((float)((i << 1u) & 2u), (float)(i & 2u)) * 2.0f - 1.0f, 0.0f, 1.0f); }\nfloat4 vis_ps(float4 pos : SV_Position) : SV_Target {\n")
+            continue
+        }
+        // "(void)v23;" says that a name isn't used; there it is no statement.
+        if line.trim().starts_with("(void)") { continue }
+        if within == 1 || within == 3 {
+            body.push(if line.starts_with("constant ") { "static const ${line[9..line.len()]}" } else { line.clone() })
+            body.push("\n")
+        }
+    }
+    out.push("};\n")
+    for w in HLSL_WORDS { body = body.replace(w.0, w.1) }
+    for t in ["uint", "int", "float"] { for n in ["", "2", "3", "4"] { body = body.replace("as_type<$t$n>(", "as$t(") } }
+    body = body.replace("fmin(", "min(").replace("fmax(", "max(").replace("  for (int", "  [loop] for (int")
+    out.push(cast_up(body))
+    out
+}
+
+/// `float3(x)` of one value is a cast there: `((float3)(x))`.
+priv fn cast_up(s: str) -> str {
+    let out: str = ""
+    let done: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        let c = s.byte(i)
+        if !is_letter(c) {
+            i += 1
+            continue
+        }
+        let end = i
+        while end < s.len() && is_letter(s.byte(end)) { end += 1 }
+        if end < s.len() && s.byte(end) == '(' && is_type(s[i..end]) {
+            let depth: u64 = 0
+            let commas = false
+            let to = end
+            while to < s.len() {
+                let b = s.byte(to)
+                if b == '(' { depth += 1 }
+                if b == ')' {
+                    depth -= 1
+                    if depth == 0 { break }
+                }
+                if b == ',' && depth == 1 { commas = true }
+                to += 1
+            }
+            if !commas && to < s.len() {
+                out.push(s[done..i])
+                out.push("((${s[i..end]})(")
+                out.push(cast_up(s[end + 1..to]))
+                out.push("))")
+                done = to + 1
+                end = done
+            }
+        }
+        i = end
+    }
+    out.push(s[done..s.len()])
+    out
+}
+priv fn is_letter(c: u8) -> bool { c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' }
+priv fn is_type(w: str) -> bool {
+    match w { "float" | "float2" | "float3" | "float4" | "int" | "int2" | "int3" | "int4" | "uint" | "uint2" | "uint3" | "uint4" | "bool" | "bool2" | "bool3" | "bool4" => true, _ => false }
+}
+
+test "one value in a constructor becomes a cast, more stay as they are" {
+    assert cast_up("a = float3(1.0f) + float2(int(x), float3(y).x);") == "a = ((float3)(1.0f)) + float2(((int)(x)), ((float3)(y)).x);"
+    assert cast_up("vis_float(a) + _sf_3(uint2(f(a, b)))") == "vis_float(a) + _sf_3(((uint2)(f(a, b))))"
+}

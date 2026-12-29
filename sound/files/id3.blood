@@ -100,7 +100,11 @@ priv fn frame_follows(mut r: Reader, fd: std.os.Fd, at: u64, end: u64) -> bool n
 priv fn read_frame(name: str, b: [u8], all: bool, mut t: Tags) {
     if b.len() < 2 { return }
     let coding = b[0]
-    if name.starts_with("T") {
+    if name == "TXXX" {
+        // A name of the writer's own, then the text. ffmpeg puts lyrics here, under the name of the frame they belong in.
+        let from = 1 + text_end(coding, b[1..])
+        if all && from < b.len() && id3_text(coding, b[1..from]) == "USLT" { set_text(mut t.lyrics, id3_text(coding, b[from..])) }
+    } else if name.starts_with("T") {
         let text = id3_text(coding, b[1..])
         match name {
             "TIT2" | "TT2" => set_text(mut t.title, move text)

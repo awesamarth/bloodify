@@ -50,9 +50,11 @@ struct RawState {
 /// in front of the speaker answers that much later too; less is quicker, and runs dry sooner.
 pub const ROOM: u64 = 8820
 
-/// Opens the Mac's current output, paused, with place for `room` frames. Nothing sounds before `resume`.
-pub fn Speaker.open(room: u64) -> Speaker needs { Mac } fails { Error } {
+/// Opens the Mac's current output, paused, with place for `room` frames. Nothing sounds before `resume`. `raw` is for sound
+/// that was tapped: Windows has put the computer's own effects (Nahimic, Dolby) on it already, and leaves them out then.
+pub fn Speaker.open(room: u64, raw: bool = false) -> Speaker needs { Mac } fails { Error } {
     let s = Speaker.silent(room)?
+    if raw && std.os.target() is .Windows { Mac.speaker_raw(s.handle) }
     let code = Mac.speaker_connect(s.handle)
     if code != 0 {
         s.close()

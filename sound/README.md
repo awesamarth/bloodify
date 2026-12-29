@@ -28,6 +28,8 @@ provide { sound.Mac } {
 - **`tap/`** is another process's sound, for playing through Spotify's Soloist: taken before it is heard, passed through
   equalizer and speaker, kept nowhere. `CaptureCheck` asks macOS for permission, `Tap.open(pid)` and `Tap.flow` do the
   rest. A refusal, a failure or our own crash leaves that process audible by itself. macOS 14.2 or later.
+- **On Windows** the same calls go to WASAPI, Media Foundation and dr_libs (`win/`). There the tapped process is set to -80 dB
+  in the volume mixer and made as much louder again, since Windows hands over only what is heard.
 - **`tone/`** is all that on the command line: `blood build tone.main -o tone && ./tone --help`.
 
 ## Good to know

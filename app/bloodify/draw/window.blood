@@ -4,7 +4,7 @@ namespace bloodify
 pub fn draw(mut v: ui.View<Msg>, look: Look, s: State) {
     // Asked for so that the toolkit draws anew for every size, instead of laying out the old parts again.
     let _ = v.width()
-    v.stack("window", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(ink(BACK)) }) }) { v =>
+    v.stack("window", ui.Box { h: .Fill, style: v.style(ui.Style { bg: .Some(if look.under && s.stage && !(s.who is .Out | .Waiting) { ui.Color.clear() } else { ink(BACK) }) }) }) { v =>
         if s.who is .Out | .Waiting {
             draw_welcome(mut v, look, s)
         } else if s.stage {
@@ -98,7 +98,7 @@ fn draw_welcome(mut v: ui.View<Msg>, look: Look, s: State) {
         gap(mut v, "g2", 30.0)
         if waiting { spinner(mut v, "s", 44.0, ink(BLOOD)) } else { pill(mut v, "in", "Sign in with Spotify", "", true, .SignIn) }
         gap(mut v, "g3", 14.0)
-        if !waiting { words_button(mut v, "guest", "Only play the songs on this Mac", type_of(14.5, REGULAR, DIM), .Guest) }
+        if !waiting { words_button(mut v, "guest", on_pc("Only play the songs on this Mac"), type_of(14.5, REGULAR, DIM), .Guest) }
     }
 }
 

@@ -1,0 +1,70 @@
+/// Where the visuals are drawn: Metal on the Mac, Direct3D on Windows. Building for one leaves the other out, so every call of
+/// theirs stands behind a look at the system.
+namespace bloodify
+
+/// Why nothing can be drawn.
+pub struct NoCanvas { pub why: str }
+
+/// One of the two stages, or none yet.
+pub struct Canvas {
+    priv metal: Vec<visuals.metal.Stage> = []
+    priv direct: Vec<visuals.d3d.Stage> = []
+    /// The size of its pictures; 0 while there is no stage.
+    pub w: u64 = 0
+    pub h: u64 = 0
+}
+
+pub fn Canvas.is_empty(c: Canvas) -> bool { c.w == 0 }
+
+/// Whether its pictures get into the window by themselves, right under all that the window draws.
+pub fn Canvas.under(c: Canvas) -> bool { !c.direct.is_empty() && c.direct[0].under }
+
+/// A stage for `v`; a picture may take the GPU for `limit` seconds at most. There must be none.
+pub fn Canvas.open(mut c: Canvas, v: visuals.Visual, w: u64, h: u64, limit: f64) needs { visuals.metal.Mtl, visuals.d3d.Gpu } fails { NoCanvas } {
+    if std.os.target() is .Windows {
+        let s = try { visuals.d3d.Stage.open(v, w, h)? } catch { visuals.d3d.NoStage { why } => fail NoCanvas { why } }
+        s.limit = limit
+        c.direct = [s]
+    } else {
+        let s = try { visuals.metal.Stage.open(v, w, h)? } catch { visuals.metal.NoStage { why } => fail NoCanvas { why } }
+        s.limit = limit
+        c.metal = [s]
+    }
+    c.w = w
+    c.h = h
+}
+
+/// Another visual; the last picture stays, so one melts into the other.
+pub fn Canvas.change(mut c: Canvas, v: visuals.Visual) needs { visuals.metal.Mtl, visuals.d3d.Gpu } fails { NoCanvas } {
+    if std.os.target() is .Windows {
+        try { c.direct[0].change(v)? } catch { visuals.d3d.NoStage { why } => fail NoCanvas { why } }
+    } else { try { c.metal[0].change(v)? } catch { visuals.metal.NoStage { why } => fail NoCanvas { why } } }
+}
+
+/// The same with more pixels or fewer; `v` is what it draws. The last picture comes along.
+pub fn Canvas.resize(mut c: Canvas, v: visuals.Visual, w: u64, h: u64) needs { visuals.metal.Mtl, visuals.d3d.Gpu } fails { NoCanvas } {
+    if std.os.target() is .Windows {
+        try { c.direct[0].resize(v, w, h)? } catch { visuals.d3d.NoStage { why } => fail NoCanvas { why } }
+    } else { try { c.metal[0].resize(w, h)? } catch { visuals.metal.NoStage { why } => fail NoCanvas { why } } }
+    c.w = w
+    c.h = h
+}
+
+/// Draws the next picture, onto `texture` unless it goes under the window; Metal through `plain`, its other view. Answers the seconds the GPU took.
+pub fn Canvas.draw(mut c: Canvas, ear: visuals.Ear, params: [u8], time: f32, texture: u64, plain: u64) -> f64 needs { visuals.metal.Mtl, visuals.d3d.Gpu } fails { NoCanvas } {
+    if std.os.target() is .Windows {
+        try { c.direct[0].draw(ear, params, time, .Some(visuals.d3d.Thing.from_raw(texture)))? } catch { visuals.d3d.NoStage { why } => fail NoCanvas { why } }
+    } else { try { c.metal[0].draw(ear, params, time, .Some(visuals.metal.Thing.from_raw(plain)))? } catch { visuals.metal.NoStage { why } => fail NoCanvas { why } } }
+}
+
+/// About how many seconds a picture of that size would take.
+pub fn Canvas.guess(c: Canvas, w: u64, h: u64) -> f64 { if !c.direct.is_empty() { c.direct[0].guess(w, h) } else { c.metal[0].guess(w, h) } }
+
+pub fn Canvas.close(mut c: Canvas) needs { visuals.metal.Mtl, visuals.d3d.Gpu } {
+    c.w = 0
+    c.h = 0
+    if std.os.target() is .Windows { for s in move std.mem.replace(mut c.direct, []) { visuals.d3d.Stage.close(move s) } } else { for s in move std.mem.replace(mut c.metal, []) { visuals.metal.Stage.close(move s) } }
+}
+
+/// Nobody looks any more, and the window has drawn itself without the visuals.
+pub fn Canvas.rest(_c: Canvas) needs { visuals.d3d.Gpu } { if std.os.target() is .Windows { visuals.d3d.Gpu.rest() } }

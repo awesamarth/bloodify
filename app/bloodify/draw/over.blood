@@ -281,7 +281,7 @@ fn draw_halt(mut v: ui.View<Msg>, s: State, h: Halt) {
             v.text_box("a", text, .Fill, px(lines * 22.0), v.style(st))
             v.spacer("g20", .Fill, px(20.0))
             v.row("deeds", ui.Box { h: px(36.0), gap: 10.0 }) { v =>
-                let solo = no && !s.in_panel && !s.solo.on
+                let solo = no && s.solo_here() && !s.solo.on
                 if solo { pill(mut v, "solo", if h.early { "Set it up" } else { "Play through Spotify's player" }, "", true, if s.solo.done { .SoloUse(true) } else { .SoloOpen }) }
                 if h.early { pill(mut v, "later", "Not now", "", false, .HaltClose) } else { pill(mut v, "again", "Try again", "", !solo, .HaltAgain) }
                 if no && !solo { pill(mut v, "who", "Use another account", "", false, .HaltAccount) }
@@ -289,7 +289,7 @@ fn draw_halt(mut v: ui.View<Msg>, s: State, h: Halt) {
             v.spacer("g14", .Fill, px(14.0))
             v.row("more", ui.Box { h: px(20.0), gap: 18.0 }) { v =>
                 let quiet = type_of(14.0, MEDIUM, FAINT)
-                if no && !s.in_panel && !s.solo.on { words_button(mut v, "who", "Use another account", quiet, .HaltAccount) }
+                if no && s.solo_here() && !s.solo.on { words_button(mut v, "who", "Use another account", quiet, .HaltAccount) }
                 if no { words_button(mut v, "why", "Why?", quiet, .HaltWhy) }
                 words_button(mut v, "copy", if h.copied { "Copied" } else { "Copy details" }, quiet, .HaltDetails)
             }

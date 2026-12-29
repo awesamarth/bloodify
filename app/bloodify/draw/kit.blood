@@ -8,6 +8,8 @@ const HALF: u8 = 19
 const BOLD: u8 = 20
 /// Digits of one width, for times.
 const DIGITS: u8 = 21
+/// Windows' font of signs.
+const SIGNS: u8 = 22
 
 /// The ways the window can be set: titles in Instrument Serif over macOS's type, the same over Geist, or one of the two alone.
 @derive(Copy, Eq)
@@ -23,6 +25,7 @@ pub fn set_type(mut sh: ui.Window, t: Type, dir: str) needs { ui.WindowHost } {
         if !(t is .Geist | .SerifGeist) || !sh.font(face, "$dir/geist-$file.ttf", weight) { let _ = sh.font(face, system, weight) }
     }
     let _ = sh.font_features(DIGITS, "tnum")
+    if std.os.target() is .Windows && !sh.font(SIGNS, "Segoe Fluent Icons", 0) { let _ = sh.font(SIGNS, "Segoe MDL2 Assets", 0) }
     let own = match t { .System => "", .Geist => "$dir/geist-title.ttf", _ => "$dir/serif-title.ttf" }
     if own.is_empty() || !sh.font(TITLES, own, 3) { let _ = sh.font(TITLES, system, 3) }
 }
@@ -49,6 +52,8 @@ pub linear struct Look {
     pub apart: i32 = 0
     /// The visual's picture; none while nothing is drawn.
     pub visual: ui.ImageId
+    /// It lies under the window instead, which has to let it through.
+    pub under: bool = false
     pub level: f32
     pub title: f32
     /// Pixels of the screen to a point, with the zoom.
@@ -141,6 +146,24 @@ fn State.way(s: State) -> Way { Way { still: s.rolling, k: s.scale * s.zoom } }
 /// it would be blurred.
 fn Way.snap(w: Way, x: f32) -> f32 { if w.k > 0.0 { std.f32.round(x * w.k) / w.k } else { x } }
 
+/// The signs that the toolkit doesn't know on Windows, in the system's own font of them.
+fn fluent(name: str) -> Option<str> {
+    .Some(match name {
+        "heart.fill" => "\u{EB52}", "heart" => "\u{EB51}", "heart.slash" => "\u{EA92}",
+        "shuffle" => "\u{E8B1}", "repeat" => "\u{E8EE}", "repeat.1" => "\u{E8ED}", "forward.fill" => "\u{E893}", "backward.fill" => "\u{E892}",
+        "speaker.slash.fill" => "\u{E74F}", "speaker.wave.1.fill" => "\u{E993}", "speaker.wave.2.fill" => "\u{E995}",
+        "music.note" => "\u{EC4F}", "music.note.list" => "\u{E90B}", "music.note.house.fill" => "\u{E977}", "square.stack" => "\u{E93C}",
+        "slider.vertical.3" | "slider.horizontal.3" => "\u{E9E9}", "waveform" | "sparkles.tv" => "\u{E9D9}", "play.square" => "\u{E90B}", "quote.bubble" => "\u{E8BD}",
+        "clock.arrow.circlepath" => "\u{E81C}", "folder.fill" => "\u{E8D5}", "folder.badge.plus" => "\u{E8F4}",
+        "plus.circle" | "text.badge.plus" => "\u{ECC8}", "plus.magnifyingglass" => "\u{E8A3}", "minus.magnifyingglass" => "\u{E71F}",
+        "text.append" | "list.bullet" => "\u{E8FD}", "text.line.first.and.arrowtriangle.forward" => "\u{E893}",
+        "square.grid.2x2" => "\u{F0E2}", "square.grid.3x3" => "\u{E80A}", "checkmark.circle.fill" => "\u{EC61}", "circle" => "\u{EA3A}",
+        "wifi.slash" => "\u{F384}", "exclamationmark.circle" => "\u{E783}", "exclamationmark.triangle.fill" => "\u{E7BA}", "pin.slash" => "\u{E77A}",
+        "dot.radiowaves.left.and.right" => "\u{E93E}", "arrow.up.left.and.arrow.down.right" => "\u{E740}", "arrow.uturn.backward" => "\u{E7A7}", "command" => "\u{E945}", "keyboard" => "\u{E765}",
+        _ => return .None,
+    })
+}
+
 fn symbol(mut v: ui.View<Msg>, way: Way, key: str, name: str, box_: f32, size_: f32, weight: u8, color: ui.Color) {
     let box = way.snap(box_)
     let size = way.snap(size_)
@@ -151,6 +174,13 @@ fn symbol(mut v: ui.View<Msg>, way: Way, key: str, name: str, box_: f32, size_: 
             v.decorative()
             v.rect("a", ui.Box { w: px(w), h: px(way.snap(size * 0.42)), style: v.style(ui.Style { radius: 2.5, border_w: 1.6, border: .Some(color) }) })
             for k in ["b", "c"] { v.rect(k, ui.Box { w: px(w), h: px(1.6), style: v.style(ui.Style { corners: .Capsule, bg: .Some(color) }) }) }
+        }
+        return
+    }
+    if std.os.target() is .Windows && fluent(name) is .Some(c) {
+        v.col(key, ui.Box { w: px(box), h: px(box), align: .Center, justify: .Center }) { v =>
+            v.decorative()
+            v.text_box("c", c, px(box), px(way.snap(size * 1.36)), v.style(ui.Style { color: .Some(color), font: ui.Font.aligned(size * 1.08, SIGNS, .Center) }))
         }
         return
     }

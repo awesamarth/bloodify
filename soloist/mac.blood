@@ -8,6 +8,8 @@ pub shareable extern service Mac {
     priv fn close(fd: i32) = "so_close"
     priv fn ended(pid: i32) -> i32 = "so_ended"
     priv fn kill(pid: i32, sig: i32) = "so_kill"
+    /// Windows only: whether the program bears a signature of this firm.
+    priv fn signed(path: [u8], firm: [u8]) -> i32 = "so_signed"
     priv fn runs(pid: i32, path: [u8]) -> i32 = "so_runs"
 }
 

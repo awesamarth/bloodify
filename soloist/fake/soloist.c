@@ -1,5 +1,8 @@
 // A pretended Soloist: the same words on the command line, in its folder, in its log and on its WebSocket, as Spotify's
 // docs and the real program's `--help` give them. SOLO in the environment is its manner for a test.
+#ifdef _WIN32
+#include "unix.h"
+#else
 #include <CommonCrypto/CommonDigest.h>
 #include <arpa/inet.h>
 #include <signal.h>
@@ -14,6 +17,13 @@
 #include <time.h>
 #include <unistd.h>
 #include <fcntl.h>
+static void sha1(const char *p, size_t n, unsigned char *d) {
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    CC_SHA1(p, n, d);
+}
+static int is_locked(const char *p) { return flock(open(p, O_CREAT | O_RDWR, 0666), LOCK_EX | LOCK_NB); }
+#define PLATFORM "macos/aarch64"
+#endif
 
 #ifndef BUILD
 #define BUILD (time(NULL) / 86400 * 86400)
@@ -97,8 +107,7 @@ static void greet(int s) {
     while (n < sizeof b - 1 && !strstr(b, "\r\n\r\n")) { ssize_t k = read(c, b + n, sizeof b - 1 - n); if (k <= 0) { close(c); return; } n += k; b[n] = 0; }
     char *p = strcasestr(b, "sec-websocket-key: "); if (!p) { close(c); return; }
     sscanf(p + 19, "%60[^\r]", key); strcat(key, "258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    CC_SHA1(key, strlen(key), d);
+    sha1(key, strlen(key), d);
     char o[29]; for (int i = 0; i < 7; i++) { int a = d[i * 3] << 16 | d[i * 3 + 1] << 8 | (i < 6 ? d[i * 3 + 2] : 0); for (int j = 0; j < 4; j++) o[i * 4 + j] = A[a >> (18 - 6 * j) & 63]; } o[27] = '='; o[28] = 0;
     snprintf(r, sizeof r, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", o);
     write(c, r, strlen(r)); line = c; auth(); if (in) state();
@@ -106,7 +115,7 @@ static void greet(int s) {
 
 int main(int argc, char **argv) {
     manner = getenv("SOLO"); if (!manner) manner = "";
-    if (argc > 1 && !strcmp(argv[1], "--version")) { long b = BUILD; printf("soloist 9.9.9 build %ld (20260101) (gfake) (macos/aarch64)\n", b); return 0; }
+    if (argc > 1 && !strcmp(argv[1], "--version")) { long b = BUILD; printf("soloist 9.9.9 build %ld (20260101) (gfake) (" PLATFORM ")\n", b); return 0; }
     for (int i = 1; i + 1 < argc; i++) if (!strcmp(argv[i], "--data-dir")) snprintf(data, sizeof data, "%s", argv[i + 1]);
     if (argc > 1 && !strcmp(argv[1], "setup-api-key")) {
         char k[5000]; printf("Paste your API key and press Enter.\nAPI key: "); fflush(stdout);
@@ -114,7 +123,7 @@ int main(int argc, char **argv) {
         k[strcspn(k, "\n")] = 0; mkdir(file("credentials"), 0777); put("credentials/api_key", k); printf("API key saved.\n"); return 0;
     }
     char b[300] = ""; FILE *f = fopen(file("credentials/api_key"), "r"); if (!f || !fgets(b, sizeof b, f)) { printf("Error: API key setup is incomplete.\n"); return 1; } fclose(f);
-    int lock = open(file(".lock"), O_CREAT | O_RDWR, 0666); if (flock(lock, LOCK_EX | LOCK_NB)) { printf("Error: in use\n"); return 1; }
+    if (is_locked(file(".lock"))) { printf("Error: in use\n"); return 1; }
     f = fopen(file("args"), "w"); for (int i = 0; i < argc; i++) fprintf(f, "%s\n", argv[i]); fclose(f);
     if (is("expired")) return 10;
     if (is("broken")) return 1;
