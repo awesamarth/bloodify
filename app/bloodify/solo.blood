@@ -107,6 +107,8 @@ priv fn Solo.hear(mut p: Solo, ring: std.sync.Mutex<Ring>) needs { SoloWorld } {
     let _none = std.mem.replace(mut p.tap, move t)
     if move _none is .Some(x) { sound.Tap.close(move x) }
     if (p.tap is .None) || (p.speaker is .None) { p.unhear() }
+    // It has not been silent before it was heard.
+    p.still = std.sys.Clock.now()
     if p.speaker is .Some(x) { if p.on { x.resume() } }
     p.turn += 1
     ring.with { mut r => r.anew(p.turn) }
@@ -380,6 +382,7 @@ priv fn Solo.look(mut p: Solo, news: std.sync.Channel<News>, told: std.sync.Chan
         // The permission was taken away, or the song is silent there: it is heard by itself, and macOS is asked again which.
         p.hears = .Unknown
         p.unhear()
+        p.tapped = 0
         p.level()
         new = true
     }

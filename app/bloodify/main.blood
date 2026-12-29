@@ -139,7 +139,11 @@ pub fn run_app(move mode: Mode, each: (u64, State) -> bool) -> u8 needs { libres
         s.ended(d.state)
         // Nobody waits for the network when the person has said goodbye.
         // Windows closes through its workers' normal joins so capture and speakers can clean up.
-        if !mode.quiet && !(std.os.target() is .Windows) { MacWindow.leave() }
+        if !mode.quiet && !(std.os.target() is .Windows) {
+            // Soloist's thread ends with us here, before it could take away its copy of the key.
+            std.sys.Fs.remove("${d.state}/soloist/data/credentials/api_key") ?? ()
+            MacWindow.leave()
+        }
         let _ = deck.try_send(.Quit)
         let _ = library.try_send(.Quit)
         let _ = screen.try_send(.Quit)
