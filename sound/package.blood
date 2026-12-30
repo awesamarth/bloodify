@@ -7,6 +7,7 @@ Package {
     test_caps: [.Clock, .Env, .Fs, .Process, .Scheduler, .Stdio]
     ffi: Ffi {
         symbols: ["sm_*"]
+        linux: Link { c_sources: ["linux/files.c", "linux/speaker.c", "linux/tap.c"], include_dirs: ["mac"], c_flags: ["-std=gnu17", "-O2", "-Wall", "-Wextra", "-Wno-multichar", "-Wno-four-char-constants"], libs: ["pulse", "m", "pthread"] }
         macos: Link {
             c_sources: ["mac/files.c", "mac/speaker.c", "mac/tap.m"]
             include_dirs: ["mac"]

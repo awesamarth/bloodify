@@ -344,7 +344,8 @@ pub struct SoloView {
     pub done: bool = false
     pub hears: Hears = .Unknown
     /// "Not now", or what macOS answered before: it isn't asked for again by itself.
-    pub settled: Hears = .Unknown
+    /// Another program's sound can't be taken on Linux yet: there the answer is no before it is asked.
+    pub settled: Hears = unasked()
     pub state: SoloState = .Off
     /// Its steps are on the window; a new key is wanted; what was typed; what is wrong with it.
     pub open: bool = false
@@ -359,6 +360,9 @@ pub struct SoloView {
     pub now: bool = false
 }
 @derive(Copy, Eq, Show) pub enum SoloStep { Key, Fetch, Pair, Hear, Done, Bad }
+
+/// What the person thinks of our hearing Soloist before they were asked.
+fn unasked() -> Hears { if std.os.linux() { .No } else { .Unknown } }
 
 pub fn State.solo_step(s: State) -> SoloStep {
     if !s.solo.begun || s.solo.rekey { return .Key }

@@ -8,6 +8,8 @@ const HALF: u8 = 19
 const BOLD: u8 = 20
 /// Digits of one width, for times.
 const DIGITS: u8 = 21
+/// The signs on Linux: `linux/icons.blood`.
+const SIGNS: u8 = 22
 
 /// The ways the window can be set: titles in Instrument Serif over macOS's type, the same over Geist, or one of the two alone.
 @derive(Copy, Eq)
@@ -18,11 +20,12 @@ pub fn Type.title_scale(t: Type) -> f32 { match t { .System => 0.8, .Geist => 0.
 
 /// Gives the window its type. `dir` holds the fonts that come with the app; they are under the Open Font License.
 pub fn set_type(mut sh: ui.Window, t: Type, dir: str) needs { ui.WindowHost } {
-    let system = ".AppleSystemUIFont"
+    let system = if std.os.linux() { "sans-serif" } else { ".AppleSystemUIFont" }
     for (face, weight, file) in [(REGULAR, 0u8, "regular"), (MEDIUM, 1, "medium"), (HALF, 2, "half"), (BOLD, 3, "bold"), (DIGITS, 0, "regular")] {
         if !(t is .Geist | .SerifGeist) || !sh.font(face, "$dir/geist-$file.ttf", weight) { let _ = sh.font(face, system, weight) }
     }
     let _ = sh.font_features(DIGITS, "tnum")
+    if std.os.linux() { let _ = sh.font(SIGNS, "$dir/icons.ttf", 0) }
     let own = match t { .System => "", .Geist => "$dir/geist-title.ttf", _ => "$dir/serif-title.ttf" }
     if own.is_empty() || !sh.font(TITLES, own, 3) { let _ = sh.font(TITLES, system, 3) }
 }
@@ -162,6 +165,15 @@ fn symbol(mut v: ui.View<Msg>, way: Way, key: str, name: str, box_: f32, size_: 
             v.decorative()
             v.rect("a", ui.Box { w: px(w), h: px(way.snap(size * 0.42)), style: v.style(ui.Style { radius: 2.5, border_w: 1.6, border: .Some(color) }) })
             for k in ["b", "c"] { v.rect(k, ui.Box { w: px(w), h: px(1.6), style: v.style(ui.Style { corners: .Capsule, bg: .Some(color) }) }) }
+        }
+        return
+    }
+    if std.os.linux() {
+        // A little larger than SF Symbols of the same size, as these keep more room around them.
+        let big = way.snap(size * 1.22)
+        v.col(key, ui.Box { w: px(box), h: px(box), align: .Center, justify: .Center }) { v =>
+            v.decorative()
+            v.text_box("s", sign_of(name), px(big), px(big), v.style(ui.Style { font: ui.Font.sized(big, SIGNS), color: .Some(color), pad: ui.Insets.zero() }))
         }
         return
     }

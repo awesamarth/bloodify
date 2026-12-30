@@ -3,6 +3,7 @@ namespace sound
 
 priv fn put(t: Tap, samples: [f32]) needs { Mac } { Mac.tap_put(t.handle, samples) }
 
+@target(os: "macos")
 test "what is tapped goes through equalizer and speaker whole and in order" {
     provide { Mac } {
         let t = tap_on(0, true)?
@@ -38,6 +39,7 @@ test "what is tapped goes through equalizer and speaker whole and in order" {
     }
 }
 
+@target(os: "macos")
 test "a gap makes a new cushion, a pause drops, and a faster clock never piles up" {
     provide { Mac } {
         let t = tap_on(0, true)?
@@ -80,6 +82,7 @@ test "a gap makes a new cushion, a pause drops, and a faster clock never piles u
     }
 }
 
+@target(os: "macos")
 test "after a pause what is heard is counted from where the pictures count" {
     provide { Mac } {
         let t = tap_on(0, true)?

@@ -1,4 +1,4 @@
-/// `bloodify.m`, as Blood sees it.
+/// `bloodify.m`, as Blood sees it; on Linux `linux/bloodify.c`, with the same calls.
 namespace bloodify
 
 /// What every thread may call.
@@ -53,6 +53,9 @@ pub extern service MacWindow {
     /// The line and the clock of the song that plays, above the window's picture: 1 the line, 2 the clock. Asks for the
     /// window's attention once, in `wake` ms; 0 for never.
     fn line(what: i32, at: f64, total: f64, wake: f64, zoom: f64, font: [u8]) = "bl_line"
+    /// Shows a finished picture of the visuals in the window's first outside slot.
+    @target(os: "linux")
+    fn picture(t: u64) -> i32 = "bl_picture"
     fn pointer_up() -> f64 = "bl_pointer_up"
     fn resources(mut out: [u8]) -> u64 = "bl_resources"
     fn memory() -> f64 = "bl_memory"

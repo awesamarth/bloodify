@@ -1,0 +1,4 @@
+#!/bin/bash
+# Blood turns inline assembly off for packages from outside; its own `ui` needs it on Linux to name its libraries.
+a=(); for x in "$@"; do [ "$x" = -fno-gnu-inline-asm ] && x=-fgnu-inline-asm; a+=("$x"); done
+exec "${CLANG:-clang-19}" "${a[@]}"

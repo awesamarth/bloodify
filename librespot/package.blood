@@ -5,6 +5,7 @@ Package {
     deps: [Dep { name: "proto", source: .Blood, caps: [] }]
     ffi: Ffi {
         symbols: ["bm_*"]
+        linux: Link { c_sources: ["linux/linux.c"], c_flags: ["-std=gnu17", "-O2", "-Wall", "-Wno-unused-parameter"], libs: ["dl", "pthread"] }
         macos: Link {
             c_sources: ["mac/mac.m"]
             c_flags: ["-fobjc-arc", "-Wall", "-Wextra", "-Wno-unused-parameter"]

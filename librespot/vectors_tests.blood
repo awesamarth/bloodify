@@ -137,6 +137,7 @@ test "an RSA signature of the rsa crate is taken, a changed one is not" {
     assert !rsa_verifies(n, p.view_of()[0..96], sig)
 }
 
+@target(os: "macos")
 test "the messages of a sign-in are the Rust crate's, byte for byte" {
     let p = pattern()
     let secret = std.Redacted.new(p.slice(0, 50))

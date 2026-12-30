@@ -2,7 +2,7 @@
 /// signature. Every build works for 90 days from the day it was built.
 namespace soloist
 
-pub const DOWNLOAD: str = "https://soloist-builds.spotifycdn.com/soloist_release_osx_arm64.tar.gz"
+pub const DOWNLOAD: str = if std.os.linux() { "https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz" } else { "https://soloist-builds.spotifycdn.com/soloist_release_osx_arm64.tar.gz" }
 /// Spotify's Developer ID, as Apple gave it out, and this program of theirs.
 priv const SIGNER: str = "=identifier \"com.spotify.soloist\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"2FNC3A47ZF\""
 priv const LIFE_DAYS: i64 = 90
@@ -41,7 +41,8 @@ priv fn last_day(version: str) -> Option<i64> {
 priv fn check(folder: str, signed: bool) -> Option<i64> needs { std.sys.Process, std.sys.Fs, librespot.Journal } {
     let program = "$folder/soloist"
     if !(std.sys.Fs.exists(program) ?? false) { return .None }
-    if signed && tool("/usr/bin/codesign", ["--verify", "--strict", "-R", SIGNER, program.clone()]) is .None { return .None }
+    // Linux programs carry no signature: that it is Spotify's rests on the encrypted line to their server alone.
+    if signed && !std.os.linux() && tool("/usr/bin/codesign", ["--verify", "--strict", "-R", SIGNER, program.clone()]) is .None { return .None }
     last_day(tool(program, ["--version"]) ?? return .None)
 }
 
@@ -55,7 +56,7 @@ pub fn install(folder: str, packed: Vec<u8>, signed: bool) -> i64 needs { std.sy
         std.sys.Fs.remove_tree(fresh) ?? ()
         std.sys.Fs.create_dir_mode(fresh, 448)?
         // Only the three files we know, by name, and none larger than 100 MB.
-        let ok = tool("/bin/sh", ["-c", "ulimit -f 204800; exec /usr/bin/tar -xzf \"$$1\" -C \"$$2\" soloist CHANGELOG.md THIRD_PARTY_LICENSES.txt", "sh", file.clone(), fresh.clone()])
+        let ok = tool("/bin/sh", ["-c", "ulimit -f 204800; exec /usr/bin/tar -xzf \"$$1\" -C \"$$2\" ${if std.os.linux() { "--no-same-owner --wildcards --no-anchored --transform 's,.*/,,' soloist" } else { "soloist CHANGELOG.md THIRD_PARTY_LICENSES.txt" }}", "sh", file.clone(), fresh.clone()])
         std.sys.Fs.remove(file)?
         let day = if ok is .None { Option.None } else { check(fresh, signed) }
         if day is .Some(d) {

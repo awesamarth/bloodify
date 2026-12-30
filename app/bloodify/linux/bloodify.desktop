@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bloodify
+Comment=Plays your Spotify library and your own files
+Exec=bloodify
+Icon=bloodify
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;spotify;visualizer;

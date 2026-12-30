@@ -98,7 +98,7 @@ fn draw_welcome(mut v: ui.View<Msg>, look: Look, s: State) {
         gap(mut v, "g2", 30.0)
         if waiting { spinner(mut v, "s", 44.0, ink(BLOOD)) } else { pill(mut v, "in", "Sign in with Spotify", "", true, .SignIn) }
         gap(mut v, "g3", 14.0)
-        if !waiting { words_button(mut v, "guest", "Only play the songs on this Mac", type_of(14.5, REGULAR, DIM), .Guest) }
+        if !waiting { words_button(mut v, "guest", librespot.here("Only play the songs on this Mac"), type_of(14.5, REGULAR, DIM), .Guest) }
     }
 }
 

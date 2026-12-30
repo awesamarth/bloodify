@@ -170,7 +170,7 @@ pub fn Session.open(move config: Config = Config {}, first: Option<Uri> = .None,
     let .Some(k) = kept_from(data) else { fail .SignedOut }
     let device = k.device.clone()
     let s = session_new(move config, k.credential.clone(), move device, k.app.clone(), began)
-    step(s, "Keychain read")
+    step(s, here("Keychain read"))
     if first is .Some(u) {
         let facts = facts_of(s, u, quality)
         if facts is .Some(f) { s.first = .Some(Wanted { song: u.id, file: f.file.id }) }
@@ -203,7 +203,7 @@ pub fn Session.first(move token: str, move config: Config = Config {}) -> Sessio
         s.close()
         fail e
     } }
-    Journal.note("the sign-in is kept in the Keychain")
+    Journal.note(here("the sign-in is kept in the Keychain"))
     s
 }
 

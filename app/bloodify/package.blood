@@ -17,6 +17,7 @@ Package {
     ]
     ffi: Ffi {
         symbols: ["bl_*"]
+        linux: Link { c_sources: ["linux/bloodify.c"], c_flags: ["-std=gnu17", "-O2", "-Wall", "-Wextra", "-I/usr/include/harfbuzz", "-I/usr/include/dbus-1.0", "-I/usr/lib/x86_64-linux-gnu/dbus-1.0/include", "-I/usr/lib/dbus-1.0/include"], libs: ["dbus-1", "fontconfig", "harfbuzz", "wayland-client", "xcb", "m", "dl", "pthread"] }
         macos: Link {
             c_sources: ["mac/bloodify.m"]
             c_flags: ["-std=c17", "-fobjc-arc", "-O2", "-Wall", "-Wextra"]

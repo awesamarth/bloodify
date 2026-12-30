@@ -40,7 +40,7 @@ fn draw_choices(mut v: ui.View<Msg>, s: State, items: Vec<Choice>) {
                 v.on_click(.Act(c.act))
                 symbol(mut v, s.way(), "i", c.symbol, 20.0, 14.0, 2, ink(if c.grave { BRIGHT } else { DIM }))
                 line(mut v, "t", c.label, .Fill, type_of(14.5, REGULAR, TEXT))
-                if !c.keys.is_empty() { word(mut v, "k", c.keys, type_of(14.5, REGULAR, FAINT)) }
+                if !c.keys.is_empty() { word(mut v, "k", librespot.here(c.keys), type_of(14.5, REGULAR, FAINT)) }
                 if c.more { symbol(mut v, s.way(), "m", "chevron.right", 14.0, 11.0, 2, ink(FAINT)) }
             }
             // The artists open under the pointer, and close when it goes to another line.
@@ -130,7 +130,7 @@ fn draw_palette(mut v: ui.View<Msg>, look: Look, s: State, p: Palette) {
                         if x.symbol.is_empty() { cover(mut v, look, "c", x.cover, x.label, 30.0, 4.0) } else { symbol(mut v, s.way(), "i", x.symbol, 30.0, 15.0, 2, ink(if on { 0xffffff } else { DIM })) }
                         line(mut v, "t", x.label, .Fill, type_of(16.0, REGULAR, 0xffffff))
                         if !x.note.is_empty() { v.text_box("n", x.note, px(170.0), px(21.0), v.style(ui.Style { color: .Some(if on { white(0.75) } else { ink(FAINT) }), font: ui.Font.aligned(14.0, REGULAR, .Right) })) }
-                        if !x.keys.is_empty() { word(mut v, "k", x.keys, type_of(16.0, REGULAR, if on { 0xffffff } else { DIM })) }
+                        if !x.keys.is_empty() { word(mut v, "k", librespot.here(x.keys), type_of(16.0, REGULAR, if on { 0xffffff } else { DIM })) }
                     }
                 }
             }

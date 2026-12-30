@@ -1,0 +1,12 @@
+/// What this computer calls things: the words and keys are written as on the Mac, and changed here on Linux.
+namespace librespot
+
+pub fn here(text: str) -> str {
+    if !std.os.linux() { return text.clone() }
+    let out = text.clone()
+    for (mac, linux) in [
+        ("this Mac's Keychain", "this computer's keyring"), ("This Mac", "This Computer"), ("this Mac", "this computer"), ("in the Finder", "in the file manager"), ("Keychain", "keyring"),
+        ("⌃⌘", "Super Ctrl "), ("⌘ ", "Ctrl "), ("⌘", "Ctrl "), ("⌫", "Del"),
+    ] { if out.contains(mac) { out = out.replace(mac, linux) } }
+    out
+}

@@ -31,61 +31,135 @@ pub fn Thing.from_raw(raw: u64) -> Thing { Thing { raw } }
 
 /// Metal itself: a program provides it where it starts (`provide { visuals.metal.Mtl } { ... }`).
 pub shareable extern service Mtl {
+    @target(os: "macos")
     fn device() -> Option<Thing> = "MTLCreateSystemDefaultDevice"
+    @target(os: "macos")
     fn copy(to: Place, @ptr from: [f32], bytes: u64) -> Place = "memcpy"
+    @target(os: "macos")
     fn nap(microseconds: u32) -> i32 = "usleep"
+    @target(os: "macos")
     fn pool_push() -> Pool = "objc_autoreleasePoolPush"
+    @target(os: "macos")
     fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
+    @target(os: "macos")
     @objc_class("NSString") fn string_class() -> Thing
+    @target(os: "macos")
     @objc_class("MTLCompileOptions") fn options_class() -> Thing
+    @target(os: "macos")
     @objc_class("MTLRenderPipelineDescriptor") fn pipeline_class() -> Thing
+    @target(os: "macos")
     @objc_class("MTLTextureDescriptor") fn texture_class() -> Thing
+    @target(os: "macos")
     @objc_class("MTLRenderPassDescriptor") fn pass_class() -> Thing
+    @target(os: "macos")
     @objc("stringWithUTF8String:") fn string(c: Thing, s: std.ffi.CStr) -> Thing
+    @target(os: "macos")
     @objc("UTF8String") fn text(s: Thing) -> std.ffi.CStr
+    @target(os: "macos")
     @objc("localizedDescription") fn describe(e: Thing) -> Thing
+    @target(os: "macos")
     @objc("name") fn name(e: Thing) -> Thing
+    @target(os: "macos")
     @objc("new") fn make(c: Thing) -> Thing
+    @target(os: "macos")
     @objc("release") fn release(t: Thing)
+    @target(os: "macos")
     @objc("newCommandQueue") fn queue(d: Thing) -> Thing
+    @target(os: "macos")
     @objc("setMathMode:") fn math_mode(o: Thing, mode: i64)
+    @target(os: "macos")
     @objc("newLibraryWithSource:options:error:") fn library(d: Thing, source: Thing, options: Thing, mut e: Option<Thing>) -> Option<Thing>
+    @target(os: "macos")
     @objc("newFunctionWithName:") fn function(l: Thing, name: Thing) -> Option<Thing>
+    @target(os: "macos")
     @objc("setVertexFunction:") fn vertex(p: Thing, f: Thing)
+    @target(os: "macos")
     @objc("setFragmentFunction:") fn fragment(p: Thing, f: Thing)
+    @target(os: "macos")
     @objc("colorAttachments") fn colors(p: Thing) -> Thing
+    @target(os: "macos")
     @objc("objectAtIndexedSubscript:") fn item(a: Thing, i: u64) -> Thing
+    @target(os: "macos")
     @objc("setPixelFormat:") fn format(a: Thing, f: u64)
+    @target(os: "macos")
     @objc("newRenderPipelineStateWithDescriptor:error:") fn pipeline(d: Thing, p: Thing, mut e: Option<Thing>) -> Option<Thing>
+    @target(os: "macos")
     @objc("texture2DDescriptorWithPixelFormat:width:height:mipmapped:") fn texture_like(c: Thing, f: u64, w: u64, h: u64, mips: bool) -> Thing
+    @target(os: "macos")
     @objc("setUsage:") fn usage(t: Thing, u: u64)
+    @target(os: "macos")
     @objc("setStorageMode:") fn storage(t: Thing, m: u64)
+    @target(os: "macos")
     @objc("newTextureWithDescriptor:") fn texture(d: Thing, t: Thing) -> Option<Thing>
+    @target(os: "macos")
     @objc("newBufferWithLength:options:") fn buffer(d: Thing, len: u64, options: u64) -> Option<Thing>
+    @target(os: "macos")
     @objc("contents") fn inside(b: Thing) -> Place
+    @target(os: "macos")
     @objc("gpuResourceID") fn texture_id(t: Thing) -> u64
+    @target(os: "macos")
     @objc("gpuAddress") fn address(b: Thing) -> u64
+    @target(os: "macos")
     @objc("commandBuffer") fn commands(q: Thing) -> Thing
+    @target(os: "macos")
     @objc("renderPassDescriptor") fn pass(c: Thing) -> Thing
+    @target(os: "macos")
     @objc("setTexture:") fn target(a: Thing, t: Thing)
+    @target(os: "macos")
     @objc("setLoadAction:") fn load(a: Thing, x: u64)
+    @target(os: "macos")
     @objc("setClearColor:") fn clear(a: Thing, move c: Clear)
+    @target(os: "macos")
     @objc("setStoreAction:") fn store(a: Thing, x: u64)
+    @target(os: "macos")
     @objc("renderCommandEncoderWithDescriptor:") fn encoder(b: Thing, p: Thing) -> Thing
+    @target(os: "macos")
     @objc("setRenderPipelineState:") fn set_pipeline(e: Thing, p: Thing)
+    @target(os: "macos")
     @objc("setFragmentBytes:length:atIndex:") fn bytes(e: Thing, @ptr b: [u8], len: u64, i: u64)
+    @target(os: "macos")
     @objc("setFragmentTexture:atIndex:") fn set_texture(e: Thing, t: Thing, i: u64)
+    @target(os: "macos")
     @objc("useResource:usage:stages:") fn use_it(e: Thing, r: Thing, usage: u64, stages: u64)
+    @target(os: "macos")
     @objc("setScissorRect:") fn only(e: Thing, move t: Tile)
+    @target(os: "macos")
     @objc("drawPrimitives:vertexStart:vertexCount:") fn draw(e: Thing, kind: u64, from: u64, n: u64)
+    @target(os: "macos")
     @objc("endEncoding") fn end(e: Thing)
+    @target(os: "macos")
     @objc("blitCommandEncoder") fn blit(b: Thing) -> Thing
+    @target(os: "macos")
     @objc("generateMipmapsForTexture:") fn mips(e: Thing, t: Thing)
+    @target(os: "macos")
     @objc("commit") fn commit(b: Thing)
+    @target(os: "macos")
     @objc("waitUntilCompleted") fn wait(b: Thing)
+    @target(os: "macos")
     @objc("GPUStartTime") fn started(b: Thing) -> f64
+    @target(os: "macos")
     @objc("GPUEndTime") fn ended(b: Thing) -> f64
+    @target(os: "macos")
     @objc("getBytes:bytesPerRow:fromRegion:mipmapLevel:") fn read(t: Thing, @ptr mut out: [u8], row: u64, move from: Region, level: u64)
+    // The same on Linux, through Vulkan: `linux/stage.c`.
+    @target(os: "linux")
+    priv fn vl_open(code: [u8], shows: [u8], bytes: u64, w: u64, h: u64, mut why: [u8], mut n: u64) -> u64 = "vl_open"
+    @target(os: "linux")
+    priv fn vl_resize(s: u64, w: u64, h: u64, mut why: [u8], mut n: u64) -> i32 = "vl_resize"
+    @target(os: "linux")
+    priv fn vl_change(s: u64, code: [u8], bytes: u64, mut why: [u8], mut n: u64) -> i32 = "vl_change"
+    @target(os: "linux")
+    priv fn vl_hear(s: u64, frame: [u8], params: [u8], heard: [f32]) = "vl_hear"
+    @target(os: "linux")
+    priv fn vl_piece(s: u64, x: u32, y: u32, w: u32, h: u32) -> f64 = "vl_piece"
+    @target(os: "linux")
+    priv fn vl_show(s: u64, blurs: i32, to: u64, mut out: [u8]) -> f64 = "vl_show"
+    @target(os: "linux")
+    priv fn vl_why(s: u64, mut out: [u8]) -> u64 = "vl_why"
+    @target(os: "linux")
+    priv fn vl_nap(us: u32) = "vl_nap"
+    @target(os: "linux")
+    priv fn vl_close(s: u64) = "vl_close"
 }
 
 /// Why nothing can be drawn.
@@ -121,6 +195,9 @@ pub struct Stage {
     pub limit: f64
     /// Leaves the GPU alone after each picture for half the time it took. For work nobody watches live.
     pub gentle: bool
+    /// On Linux: the stage in `linux/stage.c`, and its last picture when that went nowhere else.
+    priv handle: u64 = 0
+    priv last: Vec<u8> = []
 }
 
 /// One piece of a picture takes about this long at most, so that windows keep moving.
@@ -179,6 +256,7 @@ priv fn behind(device: Thing, v: visuals.Visual, width: u64, height: u64) -> Thi
 
 /// A place to draw `v` at `width` x `height`, with a black picture behind it.
 pub fn Stage.open(v: visuals.Visual, width: u64, height: u64) -> Stage needs { Mtl } fails { NoStage } {
+    if std.os.linux() { return linux_open(v, width, height)? }
     if width == 0 || height == 0 || width > 16384 || height > 16384 { fail NoStage { why: "a picture is 1 to 16384 wide and high" } }
     let pool = Mtl.pool_push()
     defer Mtl.pool_pop(pool)
@@ -208,6 +286,7 @@ fragment float4 copy_fs(float4 pos [[position]], texture2d<float> from [[texture
 
 /// The same stage with more pixels or fewer. The last picture comes along: a visual that paints on it goes on as if nothing was.
 pub fn Stage.resize(mut s: Stage, width: u64, height: u64) needs { Mtl } fails { NoStage } {
+    if std.os.linux() { return s.linux_resize(width, height)? }
     if width == s.width && height == s.height { return }
     if width == 0 || height == 0 || width > 16384 || height > 16384 { fail NoStage { why: "a picture is 1 to 16384 wide and high" } }
     let pool = Mtl.pool_push()
@@ -246,6 +325,7 @@ pub fn Stage.resize(mut s: Stage, width: u64, height: u64) needs { Mtl } fails {
 
 /// Another visual on the same stage; the last picture stays, so one melts into the other.
 pub fn Stage.change(mut s: Stage, v: visuals.Visual) needs { Mtl } fails { NoStage } {
+    if std.os.linux() { return s.linux_change(v)? }
     let pool = Mtl.pool_push()
     defer Mtl.pool_pop(pool)
     let next = pipeline(s.device, v.msl(), "shader_vs", "vis_fs", HALF_FLOATS)?
@@ -356,6 +436,7 @@ priv fn Stage.try_out(mut s: Stage, l: Load, frame: [u8], params: [u8]) needs { 
 /// took. With `target`, a texture of the size and format (BGRA, 8 bits) of the stage, it is shown there too. A visual which
 /// would take longer than `limit` fails with a reason, and is not drawn.
 pub fn Stage.draw(mut s: Stage, ear: visuals.Ear, params: [u8], time: f32, target: Option<Thing>) -> f64 needs { Mtl } fails { NoStage } {
+    if std.os.linux() { return s.linux_draw(ear, params, time, target)? }
     let pool = Mtl.pool_push()
     defer Mtl.pool_pop(pool)
     ear.pack(mut s.heard)
@@ -434,6 +515,7 @@ pub fn Stage.guess(s: Stage, width: u64, height: u64) -> f64 { s.each * (width *
 
 /// The picture as it would be on the screen: rows from the top, blue, green, red, 255.
 pub fn Stage.pixels(s: Stage, mut out: Vec<u8>) needs { Mtl } {
+    if std.os.linux() { return s.linux_pixels(mut out) }
     let size = s.width * s.height * 4
     if out.len() != size { out = Vec.filled(size, 0u8) }
     Mtl.read(s.out, mut out, s.width * 4, move Region { x: 0, y: 0, z: 0, w: s.width, h: s.height, d: 1 }, 0)
@@ -441,5 +523,142 @@ pub fn Stage.pixels(s: Stage, mut out: Vec<u8>) needs { Mtl } {
 
 /// Lets go of everything. The stage draws no more after this.
 pub fn Stage.close(move s: Stage) needs { Mtl } {
+    if std.os.linux() {
+        Mtl.vl_close(s.handle)
+        return
+    }
     for t in [s.draws, s.shows, s.pictures[0], s.pictures[1], s.out, s.sound, s.queue, s.device] { Mtl.release(t) }
+}
+
+// ---- the same stage on Linux: the tiles and limits as above, over the calls of `linux/stage.c`
+
+priv fn refuse(b: [u8], n: u64) -> NoStage { NoStage { why: std.text.from_utf8_lossy(b[0..n]) } }
+priv fn fits(w: u64, h: u64) fails { NoStage } { if w == 0 || h == 0 || w > 16384 || h > 16384 { fail NoStage { why: "a picture is 1 to 16384 wide and high" } } }
+/// How many bytes `Visual.pack` makes: the size the shader's settings have to be given with.
+priv fn bytes_of(v: visuals.Visual) -> u64 fails { NoStage } { if (try v.pack([], [], visuals.Ear.new().signals())).ok() is .Some(b) { b.len() } else { fail NoStage { why: "its settings can't be read" } } }
+
+/// A place to draw `v` at `width` x `height`, with a black picture behind it.
+priv fn linux_open(v: visuals.Visual, width: u64, height: u64) -> Stage needs { Mtl } fails { NoStage } {
+    fits(width, height)?
+    let b: [u8; 1024] = [0; 1024]
+    let n: u64 = 0
+    let handle = Mtl.vl_open(std.bytes.of_str(v.wgsl()), std.bytes.of_str(visuals.SHOW_WGSL), bytes_of(v)?, width, height, mut b, mut n)
+    if handle == 0 { fail refuse(b, n) }
+    let none = Thing { raw: 0 }
+    Stage { width, height, device: none, queue: none, draws: none, shows: none, pictures: [none, none], keeps: false, turn: 0, out: none, count: 0, heard: [], sound: none, blurs: v.blurs(), each: 0.0, showing: 0.0, limit: 0.25, gentle: false, handle, last: [] }
+}
+
+/// The same stage with more pixels or fewer. The last picture comes along: a visual that paints on it goes on as if nothing was.
+priv fn Stage.linux_resize(mut s: Stage, width: u64, height: u64) needs { Mtl } fails { NoStage } {
+    if width == s.width && height == s.height { return }
+    fits(width, height)?
+    let b: [u8; 1024] = [0; 1024]
+    let n: u64 = 0
+    if Mtl.vl_resize(s.handle, width, height, mut b, mut n) == 0 { fail refuse(b, n) }
+    s.width = width
+    s.height = height
+}
+
+/// Another visual on the same stage; the last picture stays, so one melts into the other.
+priv fn Stage.linux_change(mut s: Stage, v: visuals.Visual) needs { Mtl } fails { NoStage } {
+    let b: [u8; 1024] = [0; 1024]
+    let n: u64 = 0
+    if Mtl.vl_change(s.handle, std.bytes.of_str(v.wgsl()), bytes_of(v)?, mut b, mut n) == 0 { fail refuse(b, n) }
+    s.blurs = v.blurs()
+    s.each = 0.0
+}
+
+priv fn Stage.broke(s: Stage) -> NoStage needs { Mtl } {
+    let b: [u8; 1024] = [0; 1024]
+    let n = Mtl.vl_why(s.handle, mut b)
+    refuse(b, n)
+}
+
+/// Draws the piece `t` of the next picture and waits. Answers the seconds that took.
+priv fn Stage.linux_piece(mut s: Stage, t: Tile) -> f64 needs { Mtl } fails { NoStage } {
+    let took = Mtl.vl_piece(s.handle, t.x.to_u32(), t.y.to_u32(), t.w.to_u32(), t.h.to_u32())
+    if took < 0.0 { fail s.broke() }
+    if took > TOO_LONG { fail s.too_slow(took / (t.w * t.h).to_f64()) }
+    took
+}
+
+/// Finds out what a pixel costs, from small to larger pieces in the middle of the picture.
+priv fn Stage.linux_try_out(mut s: Stage) needs { Mtl } fails { NoStage } {
+    let area = (s.width * s.height).to_f64()
+    for side in [8u64, 32, 128] {
+        let w = std.num.min(side, s.width)
+        let h = std.num.min(side, s.height)
+        // A few pixels cost more each than many, so the small trials only stop what is far too slow.
+        let doubt: f64 = if side == 8 { 200.0 } else if side == 32 { 8.0 } else { 1.0 }
+        let took = s.linux_piece(Tile { x: (s.width - w) / 2, y: (s.height - h) / 2, w, h })?
+        // Other programs draw too, and may have held it up: slow is what is slow six times, over
+        // half a second.
+        for k in 0u64..5 {
+            if took / (w * h).to_f64() * area <= s.limit * doubt { break }
+            Mtl.vl_nap((20000 << k).to_u32())
+            took = std.f64.min(took, s.linux_piece(Tile { x: (s.width - w) / 2, y: (s.height - h) / 2, w, h })?)
+        }
+        s.each = took / (w * h).to_f64()
+        if s.each * area > s.limit * doubt { fail s.too_slow(s.each / doubt) }
+        if took > 0.002 { Mtl.vl_nap((took * 500000.0).to_u32()) }
+    }
+}
+
+/// Draws the next picture at `time` seconds from what `ear` hears; `params` is `Visual.pack`. Answers the seconds the GPU
+/// took. With `target`, a picture of the size of the stage, it goes there. A visual which
+/// would take longer than `limit` fails with a reason, and is not drawn.
+priv fn Stage.linux_draw(mut s: Stage, ear: visuals.Ear, params: [u8], time: f32, target: Option<Thing>) -> f64 needs { Mtl } fails { NoStage } {
+    ear.pack(mut s.heard)
+    Mtl.vl_hear(s.handle, visuals.pack_frame(s.width, s.height, time, s.count, ear.past_part()), params, s.heard)
+    let area = (s.width * s.height).to_f64()
+    if s.each == 0.0 || s.each * area > s.limit { s.linux_try_out()? }
+    let took: f64 = 0.0
+    if s.each * area <= WHOLE {
+        took = s.linux_piece(Tile { x: 0, y: 0, w: s.width, h: s.height })?
+        s.each = std.f64.max(took / area, s.each * 0.9)
+    } else {
+        let y: u64 = 0
+        while y < s.height {
+            if s.each * area > s.limit || took > s.limit { fail s.too_slow(s.each) }
+            // Whole rows when they fit, else a part of one.
+            let fits = std.num.max((PIECE / s.each).to_u64(), 16)
+            let h = std.num.clamp(fits / s.width, 1, s.height - y)
+            let w = if fits >= s.width { s.width } else { fits }
+            let x: u64 = 0
+            let row: f64 = 0.0
+            while x < s.width {
+                let wide = std.num.min(w, s.width - x)
+                let part = s.linux_piece(Tile { x, y, w: wide, h })?
+                row = std.f64.max(row, part / (wide * h).to_f64())
+                took += part
+                x += wide
+                Mtl.vl_nap(std.num.clamp((part * 500000.0).to_u32(), 100, 4000))
+            }
+            s.each = std.f64.max(row, s.each * 0.9)
+            y += h
+        }
+    }
+    let to: u64 = 0
+    if target is .Some(t) {
+        to = t.raw
+        s.last = []
+    } else if s.last.len() != s.width * s.height * 4 { s.last = Vec.filled(s.width * s.height * 4, 0u8) }
+    let last = Mtl.vl_show(s.handle, if s.blurs { 1 } else { 0 }, to, mut s.last)
+    if last < 0.0 { fail s.broke() }
+    s.count += 1
+    took += last
+    if s.gentle { Mtl.vl_nap(std.num.clamp((took * 500000.0).to_u32(), 100, 50000)) }
+    took
+}
+
+/// The picture as it would be on the screen: rows from the top, blue, green, red, 255.
+priv fn Stage.linux_pixels(s: Stage, mut out: Vec<u8>) needs { Mtl } {
+    out = s.last.clone()
+    let i: u64 = 0
+    while i + 3 < out.len() {
+        let red = out[i]
+        out[i] = out[i + 2]
+        out[i + 2] = red
+        i += 4
+    }
 }

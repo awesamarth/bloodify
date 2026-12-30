@@ -117,6 +117,8 @@ You need Xcode and Blood 0.0.23 ([how to install Blood](https://blood-lang.org))
     app/bloodify/build.sh          # makes out/Bloodify.app
     app/bloodify/release.sh        # packs it into out/release
 
+On Linux: [LINUX.md](LINUX.md).
+
 [app/bloodify](app/bloodify/README.md) tells how the app is put together. The parts are packages of their own: [librespot](librespot/README.md) (Spotify), [vorbis](vorbis/README.md) (the decoder), [sound](sound/README.md) (speaker, equalizer, files on the Mac) and [visuals](visuals/README.md).
 
 ## Licence and thanks
