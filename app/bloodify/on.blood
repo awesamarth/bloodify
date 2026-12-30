@@ -223,6 +223,7 @@ priv fn State.happen(mut s: State, move m: Msg, mut cmds: ui.Cmds<Msg>) {
             s.prepare()
         }
         .Like(n) => s.like([n], mut cmds)
+        .Connect => s.connect = !s.connect
         .LikeNow => if s.play.song is .Some(n) { s.like([n], mut cmds) }
         .Show(r) => {
             // The queue and the lyrics stand in the song's panel's place, and give it back.
@@ -681,7 +682,7 @@ pub fn State.keep_found(mut s: State) {
 // Playing
 
 /// Puts an entry of the queue into the player.
-priv fn State.start(mut s: State, e: Entry, mut cmds: ui.Cmds<Msg>) {
+fn State.start(mut s: State, e: Entry, mut cmds: ui.Cmds<Msg>) {
     let song = s.lib.songs.get(e.song)
     if !song.blocked.is_empty() {
         let why = "${song.name}: ${song.blocked}"
@@ -695,6 +696,7 @@ priv fn State.start(mut s: State, e: Entry, mut cmds: ui.Cmds<Msg>) {
     s.took_ms = 0
     s.play = Play { song: .Some(e.song), on: true, loading: true }
     s.halt = .None
+    s.begin = .None
     s.orders.push(.Play { ticket: s.playing, uri, from_ms: 0, paused: false })
     s.want_words()
     s.prepare()
@@ -771,7 +773,7 @@ pub fn State.prepare(mut s: State) {
     s.orders.push(.Ready { ticket: s.ticket, uri })
 }
 
-priv fn State.toggle(mut s: State, mut cmds: ui.Cmds<Msg>) {
+fn State.toggle(mut s: State, mut cmds: ui.Cmds<Msg>) {
     if s.play.song is .None {
         // Nothing yet: the page's list, or the songs that are liked.
         let uri = if s.place is .List(u) { u.clone() } else { LIKED.clone() }
@@ -793,8 +795,14 @@ priv fn State.toggle(mut s: State, mut cmds: ui.Cmds<Msg>) {
 
 fn State.start_at(mut s: State, e: Entry, at: u64, mut cmds: ui.Cmds<Msg>) {
     s.start(e, mut cmds)
+    s.start_from(at, false)
+}
+
+/// The song that was just started begins at this place, and perhaps waits there.
+fn State.start_from(mut s: State, at: u64, paused: bool) {
     s.play.at_ms = at
-    for i in 0..s.orders.len() { if s.orders[i] is .Play { ticket, uri, .. } { s.orders[i] = .Play { ticket, uri: uri.clone(), from_ms: at, paused: false } } }
+    s.play.on = !paused
+    for i in 0..s.orders.len() { if s.orders[i] is .Play { ticket, uri, .. } { s.orders[i] = .Play { ticket, uri: uri.clone(), from_ms: at, paused } } }
 }
 
 /// The song from the last time and its place, while nobody has played anything yet.
@@ -806,7 +814,7 @@ pub fn State.restored(s: State) -> Option<(str, u64)> {
     .Some((x.uri.clone(), s.play.at_ms))
 }
 
-priv fn State.seek(mut s: State, ms: u64) {
+fn State.seek(mut s: State, ms: u64) {
     if s.play.song is .None { return }
     s.play.at_ms = ms
     if s.playing != 0 { s.orders.push(.Seek(ms)) }
@@ -842,7 +850,7 @@ pub fn State.tell_eq(mut s: State) { s.orders.push(.Eq(if s.eq_on { s.eq.clone()
 priv fn in_order(l: List, order: Vec<u32>) -> Vec<u32> { if order.is_empty() { [r.song for r in l.rows] } else { [l.rows[k.to_u64()].song for k in order] } }
 
 /// Plays a list in the order in which it shows; `at` is a row of the list itself.
-priv fn State.play_list(mut s: State, uri: str, at: Option<u64>, mixed: bool, mut cmds: ui.Cmds<Msg>) {
+fn State.play_list(mut s: State, uri: str, at: Option<u64>, mixed: bool, mut cmds: ui.Cmds<Msg>) {
     let songs: Vec<u32> = []
     let name = ""
     let from = at

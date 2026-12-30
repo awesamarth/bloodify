@@ -1,0 +1,158 @@
+/// The person's other devices: what they see of this one, and what they want of it (Spotify Connect).
+namespace bloodify
+
+/// What other devices are to see; nothing at all without a `name`.
+pub struct Here { pub name: str = "", pub playing: Option<librespot.Playing> = .None, pub volume: u32 = 100 }
+
+/// What another device wants to hear here: `list` from `song` or from number `index`, or `songs` by themselves.
+@derive(bind.Pack)
+pub struct Begin { pub list: str = "", pub songs: Vec<str> = [], pub song: str = "", pub index: u64 = 0, pub at_ms: u64 = 0, pub paused: bool = false }
+
+/// What another device tells this one to do.
+@derive(bind.Pack)
+pub enum Steer {
+    Play(Begin)
+    Pause
+    Resume
+    Next
+    Previous
+    Seek(u64)
+    Shuffle(bool)
+    Repeat { all: bool, one: bool }
+    Queue(str)
+    /// Percent.
+    Volume(u32)
+    /// It plays there now, and no longer here.
+    Taken
+}
+
+/// So many of the songs that come next are told.
+const TOLD_NEXT: u64 = 50
+
+/// Tells the library's thread what plays, when that has changed.
+pub struct Teller {
+    priv here: Here = Here {}
+    /// The playing, whether it runs, and a number made of the queue, as they were told; and the place, and when.
+    priv is: (u64, bool, u64)
+    priv at_ms: u64 = 0
+    priv since: u64 = 0
+}
+pub fn Teller.new() -> Teller { Teller { is: (0, false, 0) } }
+
+pub fn Teller.turn(mut l: Teller, mut s: State, library: std.sync.Channel<ToLibrary>, t: u64) needs { std.sys.Clock } {
+    if s.play.on { s.taken = false }
+    // Soloist is a device by itself.
+    let name = if s.connect && (s.who is .In { .. }) && !s.in_panel && !s.solo.on && !s.solo.now { s.device.clone() } else { "" }
+    let volume = if s.muted { 0 } else { std.f32.round(s.volume * 100.0).to_u32() }
+    let anew = name != l.here.name || volume != l.here.volume
+    l.here.name = name
+    l.here.volume = volume
+    let plays = !l.here.name.is_empty() && s.playing != 0 && !s.taken && (if s.song_now() is .Some(x) { x.uri.starts_with("spotify:") } else { false })
+    // While a song is on its way the one before stays.
+    if !plays || !(s.play.loading && s.play.on) {
+        let is: (u64, bool, u64) = if plays { (s.playing, s.play.on, s.queue.sum()) } else { (0, false, 0) }
+        let ought = l.at_ms + (if s.play.on { (t - l.since) / 1_000_000 } else { 0 })
+        let off = if s.play.at_ms > ought { s.play.at_ms - ought } else { ought - s.play.at_ms }
+        if is != l.is || plays && off > 1500 {
+            l.is = is
+            l.at_ms = s.play.at_ms
+            l.since = t
+            l.here.playing = if plays { .Some(s.playing_here()) } else { .None }
+            anew = true
+        }
+    }
+    if anew { let _ = library.try_send(.Here(l.here.clone())) }
+}
+
+/// A number that changes with what comes next and how.
+priv fn Queue.sum(q: Queue) -> u64 {
+    let x: u64 = match q.repeat { .Off => 1, .All => 2, .One => 3 }
+    if q.shuffle { x += 4 }
+    let left = TOLD_NEXT
+    for es in [q.mine.view_of(), q.rest.view_of()] { for e in es {
+        if left == 0 { break }
+        left -= 1
+        x = (x ^ e.key).wrapping_mul(1_099_511_628_211)
+    } }
+    x
+}
+
+priv fn State.playing_here(s: State) -> librespot.Playing needs { std.sys.Clock } {
+    let p = librespot.Playing {
+        context: s.queue.from.clone(), at_ms: s.play.at_ms, since_ms: std.time.wall_ns() / 1_000_000, running: s.play.on,
+        shuffle: s.queue.shuffle, repeat_all: s.queue.repeat is .All, repeat_one: s.queue.repeat is .One,
+    }
+    if s.song_now() is .Some(x) {
+        p.song = x.uri.clone()
+        p.ms = x.ms
+    }
+    for es in [s.queue.mine.view_of(), s.queue.rest.view_of()] { for e in es {
+        if p.next.len() >= TOLD_NEXT { break }
+        let uri = s.lib.songs.get(e.song).uri
+        if uri.starts_with("spotify:") { p.next.push(uri.clone()) }
+    } }
+    p
+}
+
+/// Does what another device wants. The songs it names are here already.
+pub fn State.steered(mut s: State, w: Steer, mut cmds: ui.Cmds<Msg>) {
+    match w {
+        .Play(b) => {
+            s.when_here = .None
+            s.begin = .Some(b.clone())
+            if !b.list.is_empty() && !(if s.lib.list(b.list) is .Some(l) { l.rows.len() > 0 && l.rows.len() >= l.total } else { false }) { s.asks.push(.List(b.list.clone())) }
+            s.try_begin(false, mut cmds)
+        }
+        .Pause => if s.play.on { s.toggle(mut cmds) }
+        .Resume => if !s.play.on { s.toggle(mut cmds) }
+        .Next => on(mut s, .Next, mut cmds)
+        .Previous => on(mut s, .Previous, mut cmds)
+        .Seek(ms) => if s.song_now() is .Some(x) { s.seek(std.num.min(ms, x.ms)) }
+        .Shuffle(yes) => {
+            s.queue.set_shuffle(yes)
+            s.prepare()
+        }
+        .Repeat { all, one } => {
+            s.queue.repeat = if one { .One } else if all { .All } else { .Off }
+            s.prepare()
+        }
+        .Queue(uri) => if s.lib.songs.find(uri) is .Some(n) {
+            s.queue.add([n])
+            s.prepare()
+        }
+        .Volume(percent) => on(mut s, .Volume(percent.to_f32() / 100.0), mut cmds)
+        .Taken => {
+            if s.play.on { s.toggle(mut cmds) }
+            s.taken = true
+        }
+    }
+}
+
+/// Begins what another device asked for as soon as its song is here. Where the list can't be had, or doesn't have it, the
+/// songs play by themselves.
+pub fn State.try_begin(mut s: State, failed: bool, mut cmds: ui.Cmds<Msg>) {
+    let .Some(b) = s.begin.clone() else { return }
+    let song = s.lib.songs.find(b.song)
+    let row: Option<u64> = .None
+    let (some, whole) = (false, failed || b.list.is_empty())
+    if !whole && s.lib.list(b.list) is .Some(l) {
+        some = l.rows.len() > 0
+        whole = l.rows.len() >= l.total
+        if b.song.is_empty() { if b.index > 0 && b.index < l.rows.len() { row = .Some(b.index) } } else if song is .Some(n) {
+            row = if b.index < l.rows.len() && l.rows[b.index].song == n { .Some(b.index) } else { l.rows.find_index({ r => r.song == n }) }
+        }
+    }
+    let from_start = some && b.song.is_empty() && b.index == 0
+    if row is .None && !from_start && !whole { return }
+    s.begin = .None
+    let was = s.playing
+    if row is .Some(_) || from_start { s.play_list(b.list, row, false, mut cmds) } else {
+        let songs = [n for u in b.songs if s.lib.songs.find(u) is .Some(n)]
+        if songs.is_empty() && song is .Some(n) { songs.push(n) }
+        if songs.is_empty() { return }
+        let at = if song is .Some(n) { songs.find_index({ x => x == n }) ?? 0 } else { std.num.min(b.index, songs.len() - 1) }
+        s.queue.start("", "", songs, .Some(at))
+        if s.queue.now is .Some(e) { s.start(e, mut cmds) }
+    }
+    if s.playing != was && (b.at_ms > 0 || b.paused) { s.start_from(b.at_ms, b.paused) }
+}

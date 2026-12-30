@@ -25,6 +25,7 @@ pub struct Saved {
     pub sliders: Vec<Moved> = []
     pub folders: Vec<str> = []
     pub guest: bool = false
+    pub connect: bool = true
     /// Soloist: 1 agreed to, 2 set up, 3 in use; and whether it is heard through us: 1 yes, 2 no.
     pub solo: u64 = 0
     pub solo_hears: u64 = 0
@@ -70,7 +71,7 @@ pub fn State.saved(s: State) -> Saved {
         kind: KINDS.find_index({ x => x == s.browse.kind }) ?? 0, whose: match s.browse.whose { .Anyone => 0, .Mine => 1, .Spotify => 2 }, by: ORDERS.find_index({ x => x == s.browse.by }) ?? 0, shape: SHAPES.find_index({ x => x == s.browse.shape }) ?? 0,
         open: [x.clone() for x in s.browse.open.items_view()], side_wide: s.side_wide.to_f64(), side_small: s.side_small, right_wide: s.right_wide.to_f64(),
         look: if s.looks.at < s.looks.all.len() { s.looks.all[s.looks.at].id.clone() } else { s.look_wanted.clone() },
-        folders: s.folders.clone(), guest: s.guest, solo: if s.solo.on { 3 } else if s.solo.done { 2 } else if s.solo.begun { 1 } else { 0 }, keys_for: "${s.keys_for}", told_for: "${s.told_for}", solo_hears: match s.solo.settled { .Yes => 1, .No => 2, _ => 0 }, searches: s.searches.clone(), from: s.queue.from.clone(), from_name: s.queue.from_name.clone(), at_ms: s.play.at_ms, went: [x for x in s.went],
+        folders: s.folders.clone(), guest: s.guest, connect: s.connect, solo: if s.solo.on { 3 } else if s.solo.done { 2 } else if s.solo.begun { 1 } else { 0 }, keys_for: "${s.keys_for}", told_for: "${s.told_for}", solo_hears: match s.solo.settled { .Yes => 1, .No => 2, _ => 0 }, searches: s.searches.clone(), from: s.queue.from.clone(), from_name: s.queue.from_name.clone(), at_ms: s.play.at_ms, went: [x for x in s.went],
     }
     x.shuffled = [u.clone() for u in s.shuffled.items_view()]
     for u in s.sorts.keys_view() { if s.sorts.get_cloned(u) is .Some(o) { x.sorts.push(SortKept { list: u.clone(), by: COLS.find_index({ c => c == o.by }) ?? 0, down: o.down }) } }
@@ -119,6 +120,7 @@ pub fn State.restore(mut s: State, x: Saved) {
     for k in x.sliders { s.looks.set.insert(k.name.clone(), k.to.to_f32()) }
     s.folders = x.folders.clone()
     s.guest = x.guest
+    s.connect = x.connect
     s.solo = SoloView { begun: x.solo > 0, done: x.solo > 1, on: x.solo == 3, settled: if x.solo_hears == 1 { .Yes } else if x.solo_hears == 2 { .No } else { .Unknown } }
     s.keys_for = std.num.parse_u64(x.keys_for) ?? 0
     s.told_for = std.num.parse_u64(x.told_for) ?? 0

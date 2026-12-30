@@ -184,6 +184,8 @@ pub enum Msg {
     SignIn
     SignOut
     Guest
+    /// Whether other devices see this one.
+    Connect
     AddFolder
     /// The folder with the person's own visuals, in the Finder.
     OwnVisuals
@@ -536,6 +538,11 @@ pub struct State {
     pub ready: Option<(u64, u64)> = .None
     /// A list to play as soon as it is here, and whether mixed.
     pub when_here: Option<(str, bool)> = .None
+    /// What another device asked for, until its songs are here.
+    pub begin: Option<Begin> = .None
+    /// Whether other devices see what plays here and can steer it; and whether one of them has taken it over.
+    pub connect: bool = true
+    pub taken: bool = false
     pub w: f32 = 1280.0
     pub h: f32 = 820.0
     pub focused: bool = true
@@ -638,6 +645,8 @@ pub enum News {
     KeysGiven(bool)
     Solo { state: SoloState, hears: Hears, account: str }
     SoloKeyBad
+    /// Another device wants something of this one.
+    Steer(Steer)
     /// The made-up library, whole.
     Pretend
 }

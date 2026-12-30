@@ -142,6 +142,11 @@ fn draw_settings(mut v: ui.View<Msg>, look: Look, s: State) {
         if !s.in_panel {
             v.rect("l6", ui.Box { h: px(1.0), style: v.style(ui.Style { bg: .Some(white(0.07)) }) })
             draw_solo_row(mut v, s)
+            v.rect("l8", ui.Box { h: px(1.0), style: v.style(ui.Style { bg: .Some(white(0.07)) }) })
+            v.row("connect", ui.Box { h: px(68.0), align: .Center }) { v =>
+                setting(mut v, "s", "Spotify Connect", if !s.connect { "Your other devices don't see what plays here" } else if s.solo.on { "Soloist shows itself to your other devices" } else { "Your other devices see what plays here, and can steer it" })
+                pill(mut v, "b", if s.connect { "Turn off" } else { "Turn on" }, "", false, .Connect)
+            }
         }
         v.rect("l4", ui.Box { h: px(1.0), style: v.style(ui.Style { bg: .Some(white(0.07)) }) })
         v.row("eq", ui.Box { h: px(68.0), align: .Center }) { v =>

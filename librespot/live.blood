@@ -15,6 +15,8 @@ pub enum Event {
     Devices
     /// Another device tells this one what to do. Only after `Session.appear`.
     Told(Command)
+    /// Another device plays now instead of this one: stop here, and call `Session.plays` with `.None`.
+    Taken
 }
 
 priv struct Live {
@@ -141,7 +143,7 @@ priv fn live_message(mut s: Session, message: [u8]) needs { World } fails { Erro
     if text_at(v, "type") == "request" {
         // Whatever we make of it, Spotify wants to hear that it came.
         let body: Vec<u8> = if dig(v, "payload/compressed") is .Some(x) { payload_bytes(x, packed) } else { [] }
-        let c = read_command(std.json.Value.parse_bytes(body) ?? .Null, mut s.live.me)
+        let c = read_command(std.json.Value.parse_bytes(body) ?? .Null, mut s.live.me, now_ms())
         Web.say(s.live.h, "{\"type\":\"reply\",\"key\":${quoted(text_at(v, "key"))},\"payload\":{\"success\":${c is .Some(_)}}}")
         if c is .Some(x) { s.live.news.push(.Told(x.clone())) }
         return
@@ -175,8 +177,13 @@ priv fn live_message(mut s: Session, message: [u8]) needs { World } fails { Erro
         }
     } else if uri.starts_with("hm://connect-state/v1/cluster") {
         // ClusterUpdate
-        s.live.cluster = read_cluster(deep(body, [1], DOING_DEVICES)?)?
+        let c = read_cluster(deep(body, [1], DOING_DEVICES)?)?
+        // Older than the answer to what we told last.
+        if c.at_ms < s.live.cluster.at_ms { return }
+        let mine = s.live.cluster.active == s.device
+        s.live.cluster = c
         s.live.news.push(.Devices)
+        if mine && s.live.me.playing is .Some(_) && !s.live.cluster.active.is_empty() && s.live.cluster.active != s.device { s.live.news.push(.Taken) }
     } else if uri.starts_with("hm://connect-state/v1/connect/volume") {
         for p in parts(body, DOING_DEVICES)? {
             if p.n == 1 {

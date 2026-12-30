@@ -34,6 +34,7 @@ priv fn connect(config: librespot.Config) needs { librespot.World, std.sys.Stdio
                 .Library => "library",
                 .Saved { uri, on } => "saved $uri $on",
                 .Devices => "devices ${std.text.join(["${d.name} (${d.kind}, ${d.volume}%${if d.active { ", active" } else { "" }}${if d.is_me { ", me" } else { "" }})" for d in s.devices()], ", ")}; elsewhere ${if s.elsewhere() is .Some(p) { "${p.song} ${p.at_ms}/${p.ms} ${p.running}" } else { "nothing" }}",
+                .Taken => "taken",
                 .Told(c) => match c {
                     .Pause => "told pause",
                     .Seek(ms) => "told seek $ms",
@@ -49,7 +50,7 @@ priv fn connect(config: librespot.Config) needs { librespot.World, std.sys.Stdio
             s.plays(.Some(now.clone()))?
             s.plays(.Some(librespot.Playing { running: false, at_ms: 2000, ..now }))?
             s.plays(.None)?
-            for c in [librespot.Command.Pause, .Resume, .Next, .Previous, .Seek(5), .Shuffle(true), .Repeat { all: true, one: false }, .Queue(song.clone()), .Volume(20), .Play { context: "spotify:album:x", songs: [], song: "", index: 3, at_ms: 9 }, .Play { context: "", songs: [song.clone()], song: "", index: 0, at_ms: 0 }] { s.tell_device("phone-1", c)? }
+            for c in [librespot.Command.Pause, .Resume, .Next, .Previous, .Seek(5), .Shuffle(true), .Repeat { all: true, one: false }, .Queue(song.clone()), .Volume(20), .Play { context: "spotify:album:x", songs: [], song: "", index: 3, at_ms: 9, paused: false }, .Play { context: "", songs: [song.clone()], song: "", index: 0, at_ms: 0, paused: false }] { s.tell_device("phone-1", c)? }
             s.transfer("phone-1")?
         }
         std.sys.Clock.sleep(std.time.millis(20))

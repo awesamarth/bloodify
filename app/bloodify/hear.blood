@@ -100,6 +100,7 @@ priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
         .Shelf { of, shelf } => s.lib.shelved(of, shelf)
         .ListFailed { uri, why } => {
             if s.when_here is .Some((u, _)) && u == uri { s.when_here = .None }
+            if s.begin is .Some(b) && b.list == uri { s.try_begin(true, mut cmds) }
             if !uri.is_empty() && s.place.key() == uri && s.lib.list(uri) is .None {
                 s.no_list = uri
                 s.no_list_why = why
@@ -183,6 +184,7 @@ priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
             if yes { s.keys_for = number_of(name) } else if !s.play.on && !s.solo.done && !s.solo.open && (s.halt is .None) { s.halt = .Some(Halt { refused: .Account, early: true }) }
         }
         .Solo { state, hears, account } => s.solo_news(state, hears, account, mut cmds)
+        .Steer(w) => s.steered(w, mut cmds)
         .SoloKeyBad => {
             s.solo.state = .NeedsKey
             s.solo.bad = "That doesn't look like a key. Copy the whole of it."
@@ -214,6 +216,7 @@ priv fn State.found_n(s: State) -> u64 { if s.found_shelf() is .Some(x) { x.card
 
 priv fn State.list_here(mut s: State, uri: str, mut cmds: ui.Cmds<Msg>) {
     if s.place.key() == uri { s.sift() }
+    if s.begin is .Some(b) && b.list == uri { s.try_begin(false, mut cmds) }
     if s.when_here is .Some((u, mixed)) && u == uri && (if s.lib.list(uri) is .Some(l) { l.rows.len() > 0 && (l.rows.len() >= l.total || !s.sorts.contains(uri)) } else { false }) {
         s.when_here = .None
         on(mut s, .PlayList { uri: uri.clone(), mixed }, mut cmds)

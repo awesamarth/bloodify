@@ -47,13 +47,14 @@ To check the download: `shasum -a 256 -c Bloodify-0.2.4-arm64.dmg.sha256`
 - Make, rename, reorder and delete playlists; add and remove songs; drag and drop; undo with ⌘Z
 - Sort a list by its column titles, and find in it
 - A queue you can reorder, repeat, song radio; shuffle for what plays, or set for a single playlist or album
+- Spotify Connect: your other devices see what plays here, can steer it, and can hand their music over. Settings turns it off
 - Lyrics that follow the song, when Spotify has them; scroll through them, click a line to go there
 - A ten-band equalizer with presets
 - Songs from folders on your Mac: MP3, AAC, ALAC, FLAC, WAV, AIFF
 - Media keys and Now Playing in Control Center
 - Five visuals that follow the music, and your own: each is one small text file. They contain fast, flashing light
 
-It does not control or play on other devices, and it has no offline downloads. Songs you heard are kept on the disk as Spotify sent them, at most 500 MB, but playing them still needs a connection.
+It does not steer other devices or play on them, and it has no offline downloads. Songs you heard are kept on the disk as Spotify sent them, at most 500 MB, but playing them still needs a connection.
 
 ![The visualizer](docs/visualizer.jpg)
 

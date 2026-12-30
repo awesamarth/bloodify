@@ -5,6 +5,8 @@ namespace bloodify
 pub enum ToLibrary {
     Ask(Ask)
     Errand(Errand)
+    /// What other devices are to see of this one.
+    Here(Here)
     /// The window has let go of these lists, and of the songs with these addresses.
     Forget { lists: Vec<str>, songs: Vec<str> }
     Quit
@@ -40,6 +42,10 @@ struct Desk {
     held: Map<str, Held> = Map.new()
     where: Option<Search> = .None
     offline: bool = false
+    /// What other devices are to see, since when, and what they were told.
+    here: Here = Here {}
+    here_at: u64 = 0
+    told: Here = Here {}
     /// Whether it is still to be found out if this account gets song keys: the songs asked for, how many Spotify refused, and
     /// since when an answer is due.
     trying: bool = false
@@ -140,6 +146,10 @@ pub fn library_on(move config: librespot.Config, first: str, inbox: std.sync.Cha
                     if move x is .Errand(e) { turn_away(e, deck, out) }
                     continue
                 }
+                if x is .Here(_) {
+                    d.take(move x)
+                    continue
+                }
                 if x is .Ask(a) {
                     if a is .Change { ticket, .. } | .TakeBack { ticket, .. } {
                         let _ = news.try_send(.Failed { ticket, why: "No connection to Spotify: nothing was changed" })
@@ -194,7 +204,7 @@ priv fn Desk.serve(mut d: Desk, mut s: librespot.Session, inbox: std.sync.Channe
     // The player's songs come before everything: the one from the last time waits to be made ready.
     loop {
         let m = std.Result.ok(inbox.try_recv())
-        if move m is .Some(x) { d.pending.push(x) } else { break }
+        if move m is .Some(x) { d.take(move x) } else { break }
     }
     while d.pending.any({ x => x is .Errand(_) }) {
         if move d.pick() is .Some(x) {
@@ -215,14 +225,16 @@ priv fn Desk.serve(mut d: Desk, mut s: librespot.Session, inbox: std.sync.Channe
     let _ = news.try_send(.Offline(false))
     wake()
     s.listen()
+    d.told = Here {}
     d.pending.push(.Ask(.Library))
     let ticked = std.sys.Clock.now()
+    let heard = ticked
     defer d.no_finding()
     loop {
         // Everything that waits, without waiting.
         loop {
             let m = std.Result.ok(inbox.try_recv())
-            if move m is .Some(x) { d.pending.push(x) } else { break }
+            if move m is .Some(x) { d.take(move x) } else { break }
         }
         let now = std.sys.Clock.now()
         if now - ticked > 1_000_000_000 {
@@ -240,9 +252,15 @@ priv fn Desk.serve(mut d: Desk, mut s: librespot.Session, inbox: std.sync.Channe
                 let _ = news.try_send(.Offline(!up))
                 wake()
             }
+        }
+        // Whoever steers the music from another device waits for it.
+        if now - heard >= d.patience() {
+            heard = now
             for e in s.events() { d.changed(mut s, e, news) }
             if news.len() > 0 { wake() }
         }
+        // The player's songs go before.
+        if !d.offline && d.is_news_to_others(now) && !d.pending.any({ x => x is .Errand(_) }) { d.tell_others(mut s) }
         let next = d.pick()
         if move next is .Some(x) {
             if x is .Quit { return .Quit }
@@ -251,7 +269,7 @@ priv fn Desk.serve(mut d: Desk, mut s: librespot.Session, inbox: std.sync.Channe
                 .Errand(e) => d.run(mut s, e, deck)
                 .Ask(a) => d.answer(mut s, a, news)
                 .Forget { lists, songs } => d.forget(lists, songs)
-                .Quit => {}
+                .Here(_) | .Quit => {}
             }
             wake()
             continue
@@ -292,9 +310,9 @@ priv fn Desk.serve(mut d: Desk, mut s: librespot.Session, inbox: std.sync.Channe
                 continue
             }
         }
-        let m = inbox.recv_timeout(1_000_000_000)
+        let m = inbox.recv_timeout(d.patience())
         if m is .Err(.Closed) { return .Quit }
-        if move std.Result.ok(move m) is .Some(x) { d.pending.push(x) }
+        if move std.Result.ok(move m) is .Some(x) { d.take(move x) }
     }
 }
 
@@ -1102,8 +1120,96 @@ priv fn Desk.changed(mut d: Desk, mut s: librespot.Session, e: librespot.Event, 
         .Saved { uri, .. } => if uri.starts_with("spotify:track:") || uri.is_empty() {
             if !d.pending.any({ p => p is .Ask(.List(u)) && u == LIKED }) { d.pending.push(.Ask(.List(LIKED))) }
         } else { try { d.side(mut s, news)? } catch { x => passed_over(x) } }
-        .Devices | .Told(_) => {}
+        // Who isn't shown isn't steered.
+        .Told(c) => if !d.here.name.is_empty() { d.steer(mut s, c, news) }
+        .Taken => {
+            d.here.playing = .None
+            d.tell_others(mut s)
+            let _ = news.try_send(.Steer(.Taken))
+        }
+        .Devices => {}
     }
+}
+
+// Other devices
+
+/// Puts away what came. Of what others are to see only the last counts.
+priv fn Desk.take(mut d: Desk, move x: ToLibrary) needs { std.sys.Clock } {
+    match move x {
+        .Here(h) => {
+            d.here = h
+            d.here_at = std.sys.Clock.now()
+        }
+        other => d.pending.push(other)
+    }
+}
+
+/// How long it may take until something from outside is noticed, in ns.
+priv fn Desk.patience(d: Desk) -> u64 { if d.told.playing is .Some(_) || d.here.volume != d.told.volume { 250_000_000 } else { 1_000_000_000 } }
+
+/// The loudness is told once the slider rests.
+priv fn Desk.is_news_to_others(d: Desk, now: u64) -> bool {
+    d.here.name != d.told.name || !same_playing(d.here.playing, d.told.playing) || d.here.volume != d.told.volume && now - d.here_at > 400_000_000
+}
+priv fn same_playing(a: Option<librespot.Playing>, b: Option<librespot.Playing>) -> bool {
+    if a is .Some(x) && b is .Some(y) { return x.song == y.song && x.running == y.running && x.at_ms == y.at_ms && x.since_ms == y.since_ms }
+    a is .None && b is .None
+}
+
+priv fn Desk.tell_others(mut d: Desk, mut s: librespot.Session) needs { librespot.World } {
+    let h = d.here.clone()
+    let was = std.mem.replace(mut d.told, h.clone())
+    try {
+        if h.playing is .None && was.playing is .Some(_) { s.plays(.None)? }
+        if h.volume != was.volume { s.volume_here(h.volume)? }
+        if h.name != was.name { s.appear(h.name)? }
+        if h.playing is .Some(p) && !same_playing(h.playing, was.playing) {
+            let now = p.clone()
+            now.context = if p.context == LIKED { "spotify:user:${s.account().user}:collection" } else { d.real(p.context) }
+            if !now.context.starts_with("spotify:") { now.context = "" }
+            s.plays(.Some(now))?
+        }
+    } catch { e => passed_over(e) }
+}
+
+/// Another device wants something of this one: the songs it names are read about first.
+priv fn Desk.steer(mut d: Desk, mut s: librespot.Session, c: librespot.Command, news: std.sync.Channel<News>) needs { librespot.World } {
+    let w: Steer = match c {
+        .Pause => .Pause
+        .Resume => .Resume
+        .Next => .Next
+        .Previous => .Previous
+        .Seek(ms) => .Seek(ms)
+        .Shuffle(on) => .Shuffle(on)
+        .Repeat { all, one } => .Repeat { all, one }
+        .Volume(percent) => .Volume(percent)
+        .Queue(uri) => {
+            d.tell_songs(mut s, [uri.clone()], news)
+            .Queue(uri.clone())
+        }
+        .Play { context, songs, song, index, at_ms, paused } => {
+            let b = Begin { list: list_named(context), songs: [u.clone() for u in songs if !u.is_empty()], song: song.clone(), index, at_ms, paused }
+            let named = b.songs.clone()
+            if !b.song.is_empty() && !named.contains(b.song) { named.push(b.song.clone()) }
+            d.tell_songs(mut s, named, news)
+            .Play(b)
+        }
+    }
+    let _ = news.try_send(.Steer(w))
+}
+
+priv fn Desk.tell_songs(mut d: Desk, mut s: librespot.Session, uris: Vec<str>, news: std.sync.Channel<News>) needs { librespot.World } {
+    try { d.learn(mut s, uris)? } catch { e => passed_over(e) }
+    let known: Vec<Song> = []
+    for u in uris { if d.songs.get(u) is .Some(x) { known.push(x) } }
+    let _ = news.try_send(.Songs(known))
+}
+
+/// Our address of a list that Spotify names; "" when there is no page for it here.
+fn list_named(context: str) -> str {
+    if context == librespot.LIKED_SONGS || context.ends_with(":collection") { return LIKED.clone() }
+    let u = (try librespot.Uri.parse(context)).ok() ?? return ""
+    if u.kind is .Playlist | .Album | .Artist | .Show { u.text() } else { "" }
 }
 
 priv fn unescaped(x: str) -> str {

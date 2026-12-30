@@ -35,7 +35,7 @@ pub struct Playing {
 /// What a device can be told.
 pub enum Command {
     /// A context, or `songs` by themselves; starts at song `song` or number `index`.
-    Play { context: str, songs: Vec<str>, song: str, index: u64, at_ms: u64 }
+    Play { context: str, songs: Vec<str>, song: str, index: u64, at_ms: u64, paused: bool }
     Pause
     Resume
     Next
@@ -49,7 +49,8 @@ pub enum Command {
     Volume(u32)
 }
 
-priv struct Cluster { priv active: str = "", priv devices: Vec<Device> = [], priv playing: Option<Playing> = .None }
+/// `at_ms` is when Spotify said so.
+priv struct Cluster { priv at_ms: u64 = 0, priv active: str = "", priv devices: Vec<Device> = [], priv playing: Option<Playing> = .None }
 
 /// This device as others see it.
 priv struct Me {
@@ -106,6 +107,7 @@ priv fn read_cluster(b: [u8]) -> Cluster fails { Error } {
     for f in parts(b, DOING_DEVICES)? {
         let d = cut(b, f)
         if f.n == 2 { c.active = words(d) }
+        if f.n == 9 { c.at_ms = f.value }
         if f.n == 3 { c.playing = .Some(read_playing(d)?) }
         if f.n == 4 {
             let info = deep(d, [2], DOING_DEVICES)?
@@ -290,10 +292,12 @@ priv fn me_announce(mut s: Session, reason: Reason) needs { World } fails { Erro
 }
 
 /// What another device wants, from the JSON it sends. Notes who asked, which Spotify wants to hear back.
-priv fn read_command(v: std.json.Value, mut me: Me) -> Option<Command> {
+priv fn read_command(v: std.json.Value, mut me: Me, now: i64) -> Option<Command> {
     me.last_from = text_at(v, "sent_by_device_id")
     me.last_id = number_at(v, "message_id").to_u32()
     let .Some(c) = dig(v, "command") else { return .None }
+    // What isn't named stays as it is.
+    let (all, one) = if me.playing is .Some(p) { (p.repeat_all, p.repeat_one) } else { (false, false) }
     match text_at(c, "endpoint") {
         "pause" => .Some(.Pause),
         "resume" => .Some(.Resume),
@@ -301,31 +305,45 @@ priv fn read_command(v: std.json.Value, mut me: Me) -> Option<Command> {
         "skip_prev" => .Some(.Previous),
         "seek_to" => .Some(.Seek(number_at(c, "value"))),
         "set_shuffling_context" => .Some(.Shuffle(flag_at(c, "value"))),
-        "set_repeating_context" => .Some(.Repeat { all: flag_at(c, "value"), one: false }),
-        "set_repeating_track" => .Some(.Repeat { all: false, one: flag_at(c, "value") }),
-        "set_options" => if dig(c, "shuffling_context") is .Some(_) { .Some(.Shuffle(flag_at(c, "shuffling_context"))) } else { .Some(.Repeat { all: flag_at(c, "repeating_context"), one: flag_at(c, "repeating_track") }) },
+        "set_repeating_context" => repeats(mut me, flag_at(c, "value"), one),
+        "set_repeating_track" => repeats(mut me, all, flag_at(c, "value")),
+        "set_options" => if dig(c, "shuffling_context") is .Some(_) { .Some(.Shuffle(flag_at(c, "shuffling_context"))) } else {
+            repeats(mut me, if dig(c, "repeating_context") is .Some(_) { flag_at(c, "repeating_context") } else { all }, if dig(c, "repeating_track") is .Some(_) { flag_at(c, "repeating_track") } else { one })
+        },
         "add_to_queue" => .Some(.Queue(text_at(c, "track/uri"))),
         "play" => {
             let songs: Vec<str> = []
             for i in 0..count_at(c, "context/pages") { for k in 0..count_at(c, "context/pages/$i/tracks") { songs.push(text_at(c, "context/pages/$i/tracks/$k/uri")) } }
-            .Some(.Play { context: text_at(c, "context/uri"), songs, song: text_at(c, "options/skip_to/track_uri"), index: number_at(c, "options/skip_to/track_index"), at_ms: number_at(c, "options/seek_to") })
+            .Some(.Play { context: text_at(c, "context/uri"), songs, song: text_at(c, "options/skip_to/track_uri"), index: number_at(c, "options/skip_to/track_index"), at_ms: number_at(c, "options/seek_to"), paused: flag_at(c, "options/initially_paused") })
         },
-        "transfer" => read_transfer(std.enc.base64_decode_vec(text_at(c, "data"), .Standard) ?? []) ?? .None,
+        "transfer" => read_transfer(std.enc.base64_decode_vec(text_at(c, "data"), .Standard) ?? [], now) ?? .None,
         _ => .None,
     }
 }
 
+/// Spotify may name the two in two commands, one right after the other.
+priv fn repeats(mut me: Me, all: bool, one: bool) -> Option<Command> {
+    if me.playing is .Some(p) { me.playing = .Some(Playing { repeat_all: all, repeat_one: one, ..p.clone() }) }
+    .Some(.Repeat { all, one })
+}
+
 /// TransferState: play on here what played there.
-priv fn read_transfer(b: [u8]) -> Option<Command> fails { Error } {
+priv fn read_transfer(b: [u8], now: i64) -> Option<Command> fails { Error } {
     let play = deep(b, [2], DOING_DEVICES)?
     let track = deep(play, [5], DOING_DEVICES)?
     let song = words(deep(track, [1], DOING_DEVICES)?)
     if song.is_empty() {
         if Id.from_bytes(deep(track, [3], DOING_DEVICES)?) is .Some(id) { song = (Uri { kind: .Track, id }).text() } else { return .None }
     }
-    let at: u64 = 0
-    for p in parts(play, DOING_DEVICES)? { if p.n == 2 { at = p.value } }
-    .Some(.Play { context: words(deep(b, [3, 2, 1], DOING_DEVICES)?), songs: [], song, index: 0, at_ms: at })
+    let (at, since, paused) = (0u64, 0i64, false)
+    for p in parts(play, DOING_DEVICES)? {
+        if p.n == 1 { since = p.value.to_i64() }
+        if p.n == 2 { at = p.value }
+        if p.n == 4 { paused = p.value != 0 }
+    }
+    // It has played on since.
+    if !paused && since > 0 && now > since { at += (now - since).to_u64() }
+    .Some(.Play { context: words(deep(b, [3, 2, 1], DOING_DEVICES)?), songs: [], song, index: 0, at_ms: at, paused })
 }
 
 /// Moves what plays to another device, or to this one. Spotify reads the same name twice as "from whichever plays".
@@ -349,13 +367,13 @@ pub fn Session.tell_device(mut s: Session, to: str, c: Command) needs { World } 
         .Repeat { all, one } => "\"endpoint\":\"set_options\",\"repeating_context\":$all,\"repeating_track\":$one",
         .Queue(uri) => "\"endpoint\":\"add_to_queue\",\"track\":{\"uri\":${quoted(uri)}}",
         .Volume(_) => "",
-        .Play { context, songs, song, index, at_ms } => {
+        .Play { context, songs, song, index, at_ms, paused } => {
             // A list without an address must not have an empty one: librespot, for one, would look for that.
             let where = if context.is_empty() {
                 "{\"pages\":[{\"tracks\":[${std.text.join(["{\"uri\":${quoted(u)}}" for u in songs], ",")}]}],\"metadata\":{}}"
             } else { "{\"uri\":${quoted(context)},\"url\":${quoted("context://$context")},\"metadata\":{}}" }
             let skip = if !song.is_empty() { "\"track_uri\":${quoted(song)}" } else if index > 0 { "\"track_index\":$index" } else { "" }
-            "\"endpoint\":\"play\",\"context\":$where,\"play_origin\":{\"feature_identifier\":\"blood-music\"},\"options\":{\"license\":\"on-demand\",\"skip_to\":{$skip},\"player_options_override\":{}${if at_ms > 0 { ",\"seek_to\":$at_ms" } else { "" }}}"
+            "\"endpoint\":\"play\",\"context\":$where,\"play_origin\":{\"feature_identifier\":\"blood-music\"},\"options\":{\"license\":\"on-demand\",\"skip_to\":{$skip},\"player_options_override\":{}${if at_ms > 0 { ",\"seek_to\":$at_ms" } else { "" }}${if paused { ",\"initially_paused\":true" } else { "" }}}"
         },
     }
     // librespot drops a command without these.

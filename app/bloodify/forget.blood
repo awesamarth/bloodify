@@ -22,6 +22,7 @@ pub fn State.forget(mut s: State, most: u64) -> (Vec<str>, Vec<str>) {
     let stay: Set<str> = Set.new()
     for u in [LIKED, LOCAL, s.place.key(), s.queue.from.clone()] { stay.insert(u.clone()) }
     if s.when_here is .Some((u, _)) { stay.insert(u.clone()) }
+    if s.begin is .Some(b) { stay.insert(b.list.clone()) }
     for u in s.lib.lists_waited_for() { stay.insert(u.clone()) }
     for ds in [s.undos.view_of(), s.redos.view_of()] { for d in ds { for u in d.back.lists() { stay.insert(u.clone()) } } }
     // The latest first, as many as there is room for.

@@ -26,7 +26,7 @@ pub fn Soloist.expect(mut s: Soloist, row: Row) needs { World } {
 pub fn play_from(mut session: librespot.Session, device: str, row: Row) needs { librespot.World } fails { librespot.Error } {
     // Spotify takes 500 songs without a list.
     let some = if row.list.is_empty() { row.songs.slice(std.num.min(row.index, row.songs.len()), std.num.min(row.index + 500, row.songs.len())) } else { [] }
-    session.tell_device(device, .Play { context: playable(row.list), songs: some, song: row.song(), index: if row.list.is_empty() { 0 } else { row.index }, at_ms: row.at_ms })?
+    session.tell_device(device, .Play { context: playable(row.list), songs: some, song: row.song(), index: if row.list.is_empty() { 0 } else { row.index }, at_ms: row.at_ms, paused: false })?
 }
 
 /// `play_from` failed, for this reason: goes on to the next way at once.

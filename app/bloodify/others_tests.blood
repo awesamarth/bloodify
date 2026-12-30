@@ -1,0 +1,92 @@
+namespace bloodify
+
+/// What the teller sent last, and how often it sent.
+priv fn sent(library: std.sync.Channel<ToLibrary>) -> (Option<Here>, u64) {
+    let last: Option<Here> = .None
+    let n: u64 = 0
+    while move std.Result.ok(library.try_recv()) is .Some(m) { if move m is .Here(h) {
+        last = .Some(h)
+        n += 1
+    } }
+    (last, n)
+}
+
+/// Signed in, and the first list plays from its third row.
+priv fn playing_state() -> State {
+    let s = pretend_state()
+    s.who = .In { name: "you" }
+    s.steered(.Play(Begin { list: "spotify:playlist:p0", index: 2 }), mut ui.Cmds.new<Msg>())
+    s.play.loading = false
+    s
+}
+
+test "other devices are told of a song, a pause and a jump, and not of time that goes by" {
+    provide { std.sys.Host } {
+        let library: std.sync.Channel<ToLibrary> = std.sync.Channel.unbounded()
+        defer std.sync.Channel.release(move library)
+        let (s, l) = (playing_state(), Teller.new())
+        l.turn(mut s, library, 1_000_000_000)
+        let (h, n) = sent(library)
+        assert n == 1
+        let .Some(first) = h else { assert false; return }
+        let .Some(p) = first.playing else { assert false; return }
+        assert first.name == "Bloodify" && p.running && p.context == "spotify:playlist:p0" && p.next.len() == TOLD_NEXT
+        s.play.at_ms = 3000
+        l.turn(mut s, library, 4_000_000_000)
+        assert sent(library).1 == 0
+        s.play.at_ms = 60_000
+        l.turn(mut s, library, 4_100_000_000)
+        assert sent(library).1 == 1
+        s.steered(.Pause, mut ui.Cmds.new<Msg>())
+        l.turn(mut s, library, 4_200_000_000)
+        assert sent(library).0 is .Some(h) && h.playing is .Some(q) && !q.running && q.at_ms == 60_000
+    }
+}
+
+test "nothing is told when it is turned off, while Soloist plays, or after another device took the music" {
+    provide { std.sys.Host } {
+        let library: std.sync.Channel<ToLibrary> = std.sync.Channel.unbounded()
+        defer std.sync.Channel.release(move library)
+        let (s, l) = (playing_state(), Teller.new())
+        l.turn(mut s, library, 0)
+        on(mut s, .Connect, mut ui.Cmds.new<Msg>())
+        l.turn(mut s, library, 0)
+        assert sent(library).0 is .Some(h) && h.name.is_empty() && (h.playing is .None)
+        s.connect = true
+        s.solo.on = true
+        l.turn(mut s, library, 0)
+        assert sent(library).1 == 0
+        s.solo.on = false
+        l.turn(mut s, library, 0)
+        assert sent(library).0 is .Some(h) && h.playing is .Some(_)
+        s.steered(.Taken, mut ui.Cmds.new<Msg>())
+        l.turn(mut s, library, 0)
+        assert !s.play.on && sent(library).0 is .Some(h) && (h.playing is .None) && !h.name.is_empty()
+        s.steered(.Resume, mut ui.Cmds.new<Msg>())
+        l.turn(mut s, library, 0)
+        assert sent(library).0 is .Some(h) && h.playing is .Some(_)
+    }
+}
+
+test "what another device begins starts at its song and place, paused when it was, and waits for a list that isn't here" {
+    let s = pretend_state()
+    let song = if s.lib.list("spotify:playlist:p0") is .Some(l) { s.lib.songs.get(l.rows[3].song).uri.clone() } else { "" }
+    s.steered(.Play(Begin { list: "spotify:playlist:p0", song: song.clone(), at_ms: 7000, paused: true }), mut ui.Cmds.new<Msg>())
+    assert s.queue.now is .Some(e) && e.place == 3
+    assert !s.play.on && s.play.at_ms == 7000
+    assert s.orders.any({ o => o is .Play { from_ms, paused, .. } && from_ms == 7000 && paused })
+    let was = s.playing
+    s.steered(.Play(Begin { list: "spotify:album:nowhere", song: song.clone() }), mut ui.Cmds.new<Msg>())
+    assert s.playing == was && s.begin is .Some(_)
+    assert s.asks.any({ a => a is .List(u) && u == "spotify:album:nowhere" })
+    // The list can't be had: the song plays by itself.
+    s.news(.ListFailed { uri: "spotify:album:nowhere", why: "gone" }, mut ui.Cmds.new<Msg>())
+    assert s.playing != was && (s.begin is .None) && s.play.on && s.queue.from.is_empty()
+    assert s.song_now() is .Some(x) && x.uri == song
+}
+
+test "lists that Spotify names have our addresses" {
+    assert list_named("spotify:user:someone:collection") == LIKED && list_named(librespot.LIKED_SONGS) == LIKED
+    assert list_named("spotify:playlist:37i9dQZF1DXbIbVYph0Zr5") == "spotify:playlist:37i9dQZF1DXbIbVYph0Zr5"
+    assert list_named("").is_empty() && list_named("spotify:search:x").is_empty()
+}

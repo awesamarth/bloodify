@@ -53,6 +53,7 @@ struct Lines {
     /// How many orders Soloist was sent: they are counted apart, as some go to both.
     solo_nth: u64 = 0
     keeper: Keeper
+    teller: Teller
     forgetter: Forgetter = Forgetter {}
     /// What the visuals' thread was told last.
     size: (u64, u64)
@@ -164,7 +165,7 @@ priv fn window_loop(
     let kind: Type = .SerifGeist
     let look = Look { covers: Covers.new(), visual: ui.ImageId.none(), level: 0.0, title: kind.title_scale() }
     defer look.close()
-    let l = Lines { line: (0, 0, 0), line_at: (0, 0), hands: Hands.new(), keeper: Keeper.new(s), size: (0, 0), shown: (0, false, 0) }
+    let l = Lines { line: (0, 0, 0), line_at: (0, 0), hands: Hands.new(), keeper: Keeper.new(s), teller: Teller.new(), size: (0, 0), shown: (0, false, 0) }
     let dressed = false
     let turns: u64 = 0
     let script: u64 = 0
@@ -421,6 +422,7 @@ priv fn window_loop(
             if l.busy && !mode.quiet { MacWindow.playing() }
         }
         if !mode.quiet { l.tell_mac(s, chores, t) }
+        l.teller.turn(mut s, library, t)
         l.keeper.turn(s, d.state, chores, t)
         if l.keeper.is_quiet(t) && l.forgetter.turn(mut s) is .Some((lists, songs)) {
             let _ = library.try_send(.Forget { lists, songs })
