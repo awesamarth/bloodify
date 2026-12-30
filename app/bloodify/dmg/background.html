@@ -1,0 +1,68 @@
+<!doctype html><meta charset="utf-8">
+<!-- What is behind the icons in the disk image's window; make.py takes the picture. -->
+<style>
+@font-face { font-family: Title; src: url(../fonts/serif-title.ttf) }
+* { margin: 0 } body { background: #060304; overflow: hidden }
+canvas { position: absolute; left: 0; top: 0; width: 1100px; height: 700px }
+h1 { position: absolute; width: 660px; top: 42px; text-align: center; font: 38px/1 Title; color: #fff }
+</style>
+<canvas id="c" width="2200" height="1400"></canvas><h1>Drag to install</h1>
+<script>
+// The window is 660 x 400 points. Finder neither stretches a background nor fills around it, so the
+// picture is as large as a big screen, and everything here fades to the page's flat colour.
+const APP = 175, FOLDER = 485, W = 1100, H = 700
+const clamp = t => Math.max(0, Math.min(1, t))
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * clamp(t))
+const soft = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }
+const FLAT = [6, 3, 4], GLOW = [122, 10, 28]
+
+// Distances to the shapes, below 0 inside; `join` lets two flow together.
+const join = (a, b, k) => { const h = clamp(.5 + .5 * (b - a) / k); return b + (a - b) * h - k * h * (1 - h) }
+const ball = (x, y, a, b, r) => Math.hypot(x - a, y - b) - r
+const drip = (x, y, ax, ay, bx, by, r) => {
+  const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))
+  return Math.hypot(x - ax - dx * t, y - ay - dy * t) - r
+}
+function blood(x, y) {
+  const u = x + 2.5 * Math.sin(y * .026 + 1), v = y + 3 * Math.sin(x * .021 + .6)
+  let d = Math.min(ball(u, v, APP, 212, 106), ball(u, v, FOLDER, 212, 106))
+  d = join(d, drip(u, v, APP + 70, 218, FOLDER - 70, 218, 20), 64)
+  d = join(d, drip(x, y, APP - 46, 290, APP - 46, 346, 8.5), 30)
+  d = join(d, drip(x, y, APP - 12, 300, APP - 12, 326, 6), 22)
+  d = join(d, drip(x, y, FOLDER + 40, 290, FOLDER + 40, 334, 8), 30)
+  for (const [a, b, r] of [[129, 376, 6.5], [322, 268, 8], [341, 284, 4], [44, 132, 9], [28, 152, 4], [620, 120, 7], [312, 158, 5]])
+    d = Math.min(d, ball(x, y, a, b, r))
+  return d
+}
+// How thick it lies, evened out so that thin drips have no crease.
+const thick = d => d >= 0 ? 0 : 34 * Math.pow(1 - Math.pow(1 - Math.min(1, -d / 52), 2.4), .62)
+const near = [-2.4, -1.2, 0, 1.2, 2.4]
+const height = (x, y) => { let s = 0; for (const a of near) for (const b of near) s += thick(blood(x + a, y + b)); return s / 25 }
+
+function colour(x, y) {
+  const d = blood(x, y), away = (1 - soft(560, 1000, x)) * (1 - soft(380, 640, y))
+  let back = mix(FLAT, mix([18, 10, 12], FLAT, y / 400), away)
+  back = mix(back, GLOW, Math.exp(-Math.max(d, 0) / 42) * .42 * away)
+  if (d > .6) return [back, away]
+  const e = .5, gx = height(x + e, y) - height(x - e, y), gy = height(x, y + e) - height(x, y - e), l = Math.hypot(gx, gy, 1)
+  const n = [-gx / l, -gy / l, 1 / l]
+  const shine = (a, b, c, p) => Math.pow(Math.max(0, (n[0] * a + n[1] * b + n[2] * c) / Math.hypot(a, b, c)), p)
+  // Finder writes the names in black: under them it stays bright.
+  let c = mix([232, 28, 60], [224, 24, 52], soft(110, 320, y))
+  c = mix(c, [74, 3, 14], soft(0, 1, 1 - n[2]) * .95)
+  c = mix(c, [255, 90, 114], soft(.35, .95, n[1]) * soft(.12, .5, n[2]) * .55)
+  c = mix(c, [255, 238, 240], shine(-.6, -.62, .62, 90) * .95)
+  c = mix(c, [255, 190, 200], shine(.72, -.42, .5, 60) * .3)
+  return [mix(c, back, soft(-.6, .6, d)), 1]
+}
+const g = document.getElementById('c').getContext('2d'), im = g.createImageData(W * 2, H * 2)
+let seed = 7
+for (let y = 0, k = 0; y < H * 2; y++) for (let x = 0; x < W * 2; x++, k += 4) {
+  const [c, grain] = colour((x + .5) / 2, (y + .5) / 2)
+  seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff
+  // A little noise, against bands in the dark; none where it is flat.
+  for (let i = 0; i < 3; i++) im.data[k + i] = Math.round(c[i] + (grain > .002 ? seed / 0x7fffffff - .5 : 0))
+  im.data[k + 3] = 255
+}
+g.putImageData(im, 0, 0)
+</script>
