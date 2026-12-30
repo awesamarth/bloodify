@@ -111,11 +111,18 @@ test "with the mouse: choose, like, the menu, play, scroll, drag songs and playl
     assert [x.uri.clone() for x in r.s.lib.side] == was
 }
 
-test "no trouble names a Mac on Windows" {
-    if !(std.os.target() is .Windows) { return }
+test "no trouble names a Mac where there is none, and the clock ticks only where it is seen" {
+    let s = State {}
+    assert s.tick_ms(false) == 0
+    s.play.on = true
+    assert s.tick_ms(false) == 250
+    // The visuals' pictures wake the window anyway.
+    s.stage = true
+    assert s.tick_ms(false) == 0
+    if std.os.target() is .MacOs { return }
     let said: Vec<str> = [say_error(.Keychain { doing: "reading the sign-in", status: 5 }), say_error(.System { doing: "reading the clock", why: "it stood still" })]
     for e in [sound.Error.NotSound, sound.Error.Damaged { code: 5 }, sound.Error.NoSpeaker { code: 5 }] { said.push(e.message()) }
-    assert said[0] == "Windows failed while reading the sign-in (status 5)."
+    if std.os.target() is .Windows { assert said[0] == "Windows failed while reading the sign-in (status 5)." }
     assert key_on("⌘K") == "Ctrl+K" && key_on("⌘ ↑") == "Ctrl ↑" && key_on("⌃⌘F") == "F11" && key_on("⌥A") == "Alt+A"
     for t in said { assert !t.contains("Mac") && !t.contains("mac") && !t.contains("Keychain") }
 }

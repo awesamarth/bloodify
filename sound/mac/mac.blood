@@ -46,7 +46,7 @@ pub enum Error {
 }
 
 pub fn Error.message(e: Error) -> str {
-    let system = if std.os.target() is .Windows { "Windows" } else { "macOS" }
+    let system = match std.os.target() { .Windows => "Windows", .Linux => "Linux", _ => "macOS" }
     match e {
         .Missing => "no such file, or it can't be read"
         .NotSound => "not a sound file $system can read"
