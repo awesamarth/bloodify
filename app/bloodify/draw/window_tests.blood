@@ -116,6 +116,31 @@ fn answer(text: str, from: u64, n: u64) -> News {
         shelves: [Shelf { name: "Artists", cards: [Card { uri: "spotify:artist:$text${from + i}", name: "$i" } for i in 0..n] }] }
 }
 
+test "the wheel over a button rolls what the button lies on" {
+    let look = a_look()
+    defer look.close()
+    // All along a song: over its number, which is a button then, and over the plus, the heart and the dots.
+    for k in 0u64..60 {
+        let r = rig(look)
+        let x = r.s.side_w() + 20.0 + (r.s.main_w() - 40.0) * k.to_f32() / 59.0
+        r.turn(look, .Move { x, y: y_of(r.s, 2) })
+        r.turn(look, .Wheel { x, y: y_of(r.s, 2), dy: 100.0 })
+        assert r.s.off() == 100.0
+    }
+    // The library's buttons, and nothing while a window lies over it.
+    let r = rig(look)
+    let x = r.s.side_w() - 30.0
+    let y: f32 = 60.0
+    while r.s.tip.label != "New playlist" && y < 300.0 {
+        y += 4.0
+        r.turn(look, .Move { x, y })
+    }
+    r.turn(look, .Wheel { x, y, dy: 40.0 })
+    assert r.s.side_scroll == 40.0 && r.s.off() == 0.0
+    r.s.dialog = .Some(.Keys)
+    assert r.s.way().low == 0.0
+}
+
 test "the search: late answers, more of a kind, the keys, and the page it gives back" {
     // What is written changes while answers are on their way.
     {
