@@ -114,6 +114,7 @@ pub fn run_app(move mode: Mode, each: (u64, State) -> bool) -> u8 needs { libres
         let device = device_name()
         s.device = device.clone()
         // Asked for before anything else, so that it is the first thing the session does.
+        if !s.even { let _ = deck.try_send(.Even(false)) }
         if s.restored() is .Some((uri, ms)) { let _ = deck.try_send(.Prime { uri, ms }) }
         let first = if s.restored() is .Some((uri, _)) { uri } else { "" }
         let t2 = fork { if mode.pretend { pretend_on(library, news) { MacAny.wake() } } else { library_on(mode.config.clone(), first, library, news, deck, { url => if quiet { std.sys.Fs.write_atomic("${d.state}/browse", url) ?? {} } else { MacAny.browse(url) } }) { MacAny.wake() } } }

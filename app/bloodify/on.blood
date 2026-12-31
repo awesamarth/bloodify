@@ -82,6 +82,10 @@ priv fn State.happen(mut s: State, move m: Msg, mut cmds: ui.Cmds<Msg>) {
         .LetGo { x, y } => s.let_go(x, y, mut cmds)
         .DragOff => s.drag = .None
         .RightClick { on, x, y } => s.right_click(on, x, y)
+        .Even => {
+            s.even = !s.even
+            s.solo_asks.push(.Even(s.even))
+        }
         .MenuOpen => {
             let at: Spot = if s.cursor is .Some(i) && s.row(i) is .Some(r) && s.sel.contains(r.mark) { .Row(i) } else { .Now }
             if at is .Row(i) { s.right_click(at, s.side_w() + 60.0, s.page().top_of_row(i) - s.off() + 40.0) } else { s.right_click(at, 60.0, s.h - BAR_H) }
