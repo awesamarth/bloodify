@@ -71,7 +71,7 @@ typedef struct { int32_t what; double value; } Said;
 static SRWLOCK g_lock = SRWLOCK_INIT;
 static Said g_said[64];
 static uint32_t g_head, g_tail;
-static wchar_t *g_paths[64]; // of the folders chosen, in step with the 40s in `g_said`
+static wchar_t *g_paths[64]; // of the folders chosen and the links to open, in step with the 40s and 44s in `g_said`
 static uint32_t g_path_head, g_path_tail;
 
 static void say(int32_t what, double value) {
@@ -87,6 +87,14 @@ int32_t bl_next(double *value) {
     ReleaseSRWLockExclusive(&g_lock);
     if (s.what) *value = s.value;
     return s.what;
+}
+// The same with words, which it takes: they come from CoTaskMemAlloc.
+static void say_with(int32_t what, wchar_t *p) {
+    AcquireSRWLockExclusive(&g_lock);
+    bool room = g_path_tail - g_path_head < 64 && g_tail - g_head < 64;
+    if (room) g_paths[g_path_tail++ % 64] = p;
+    ReleaseSRWLockExclusive(&g_lock);
+    if (room) say(what, 0); else CoTaskMemFree(p);
 }
 uint64_t bl_path(uint8_t *out, size_t room) {
     AcquireSRWLockExclusive(&g_lock);
@@ -116,12 +124,7 @@ static DWORD WINAPI choose(void *arg) {
         wchar_t *p = NULL;
         if (SUCCEEDED(all->lpVtbl->GetItemAt(all, i, &x))) x->lpVtbl->GetDisplayName(x, SIGDN_FILESYSPATH, &p);
         LET_GO(x);
-        if (!p) continue;
-        AcquireSRWLockExclusive(&g_lock);
-        bool room = g_path_tail - g_path_head < 64 && g_tail - g_head < 64;
-        if (room) g_paths[g_path_tail++ % 64] = p;
-        ReleaseSRWLockExclusive(&g_lock);
-        if (room) say(40, 0); else CoTaskMemFree(p);
+        if (p) say_with(40, p);
     }
     LET_GO(all);
     LET_GO(d);
@@ -621,9 +624,59 @@ static void take_place(void) {
 // How many copies the clipboard had seen when the person went to get a key; 0 while nobody does.
 static DWORD g_copies;
 
+// ---- Spotify's links, `spotify:..`: Windows starts us with one once the person has chosen us for them
+
+#define LINK_MOST 2000
+#define LINK_MARK 0x626c6e6b
+// Anybody may send one, a web page too. It opens a page here and does nothing else.
+static bool is_link(const wchar_t *p, size_t n) { return n > 8 && n <= LINK_MOST && !_wcsnicmp(p, L"spotify:", 8); }
+// The one that we were started with, or NULL. For LocalFree.
+static wchar_t *link_given(void) {
+    int n = 0;
+    wchar_t *out = NULL, **all = CommandLineToArgvW(GetCommandLineW(), &n);
+    if (all && n == 2 && is_link(all[1], wcslen(all[1]))) out = StrDupW(all[1]);
+    LocalFree(all);
+    return out;
+}
+static void take_link(const wchar_t *p, size_t n) {
+    if (!is_link(p, n)) return;
+    wchar_t *mine = CoTaskMemAlloc((n + 1) * sizeof *mine);
+    if (!mine) return;
+    memcpy(mine, p, n * sizeof *mine);
+    mine[n] = 0;
+    say_with(44, mine);
+}
+static bool put_key(const wchar_t *key, const wchar_t *name, const wchar_t *value) {
+    return !SHSetValueW(HKEY_CURRENT_USER, key, name, REG_SZ, value, (DWORD)((wcslen(value) + 1) * sizeof *value));
+}
+// Names us to Windows as one that can open them, and shows where the person chooses: no program may choose that itself.
+void bl_links(void) {
+    wchar_t at[MAX_PATH], run[MAX_PATH + 16], icon[MAX_PATH + 16];
+    DWORD n = GetModuleFileNameW(NULL, at, MAX_PATH);
+    if (!n || n == MAX_PATH) return;
+    swprintf_s(run, MAX_PATH + 16, L"\"%ls\" \"%%1\"", at);
+    swprintf_s(icon, MAX_PATH + 16, L"\"%ls\",0", at);
+    if (put_key(L"Software\\Classes\\Bloodify.Link", NULL, L"Bloodify") &&
+        put_key(L"Software\\Classes\\Bloodify.Link", L"URL Protocol", L"") &&
+        put_key(L"Software\\Classes\\Bloodify.Link\\DefaultIcon", NULL, icon) &&
+        put_key(L"Software\\Classes\\Bloodify.Link\\shell\\open\\command", NULL, run) &&
+        put_key(L"Software\\Bloodify\\Capabilities", L"ApplicationName", L"Bloodify") &&
+        put_key(L"Software\\Bloodify\\Capabilities", L"ApplicationDescription", L"Plays your Spotify library and the songs on your PC") &&
+        put_key(L"Software\\Bloodify\\Capabilities", L"ApplicationIcon", icon) &&
+        put_key(L"Software\\Bloodify\\Capabilities\\UrlAssociations", L"spotify", L"Bloodify.Link") &&
+        put_key(L"Software\\RegisteredApplications", L"Bloodify", L"Software\\Bloodify\\Capabilities")) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
+    ShellExecuteW(NULL, L"open", L"ms-settings:defaultapps?registeredAppUser=Bloodify", NULL, NULL, SW_SHOWNORMAL);
+}
+
 #define WAKE_TIMER 0xB100D
 static LRESULT CALLBACK beside(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR id, DWORD_PTR data) {
     (void)id; (void)data;
+    if (m == WM_COPYDATA) {
+        const COPYDATASTRUCT *c = (const COPYDATASTRUCT *)b;
+        if (c->dwData != LINK_MARK) return DefSubclassProc(w, m, a, b);
+        take_link(c->lpData, c->cbData / sizeof(wchar_t));
+        return TRUE;
+    }
     if (m == WM_MOUSEWHEEL) {
         // A wheel with notches rolls 70 % further than the toolkit would. A touchpad comes in small steps and stays as it is.
         int by = GET_WHEEL_DELTA_WPARAM(a);
@@ -697,6 +750,9 @@ int32_t bl_setup(uint64_t host) {
     // Add the buttons now; a later notification adds them again after Explorer starts afresh.
     setup_taskbar(g_window, true);
     take_media_keys();
+    wchar_t *link = link_given();
+    if (link) take_link(link, wcslen(link));
+    LocalFree(link);
     return 1;
 }
 
@@ -712,6 +768,12 @@ int32_t bl_alone(void) {
         if (w) {
             if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
             SetForegroundWindow(w);
+            wchar_t *link = link_given();
+            if (link) {
+                COPYDATASTRUCT c = { LINK_MARK, (DWORD)(wcslen(link) * sizeof *link), link };
+                SendMessageTimeoutW(w, WM_COPYDATA, 0, (LPARAM)&c, SMTO_ABORTIFHUNG, 3000, NULL);
+            }
+            LocalFree(link);
             return 0;
         }
         if (GetTickCount64() >= until) return 0;
