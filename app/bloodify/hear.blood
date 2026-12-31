@@ -230,6 +230,8 @@ priv fn State.stand_still(mut s: State, refused: Refused, why: str) {
 
 /// Whatever holds a song up, it ends in words after this many seconds.
 const WAIT_MOST: u64 = 30
+/// Soloist may need longer until its pairing is back: a little more than it is given for that.
+const WAIT_SOLO: u64 = 75
 /// And from this one on the song's line says that it takes long.
 pub const WAIT_LONG: u64 = 3
 
@@ -237,9 +239,10 @@ fn State.waited(mut s: State) {
     // Paused, nothing begins, however long it takes.
     if !s.play.loading || !s.play.on { return }
     s.play.waited += 1
-    if s.play.waited < WAIT_MOST { return }
+    let most = if s.solo.now && (s.solo.state is .Starting) { WAIT_SOLO } else { WAIT_MOST }
+    if s.play.waited < most { return }
     s.orders.push(.Stop)
-    s.stand_still(.No, if s.play.at_ms > 0 { "The rest of this song isn't coming" } else { "It didn't start within $WAIT_MOST seconds" })
+    s.stand_still(.No, if s.play.at_ms > 0 { "The rest of this song isn't coming" } else { "It didn't start within $most seconds" })
 }
 
 pub fn State.told(mut s: State, t: Told, mut cmds: ui.Cmds<Msg>) {

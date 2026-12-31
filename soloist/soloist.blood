@@ -355,7 +355,8 @@ priv fn read_lines(mut s: Soloist) needs { World } {
         s.said = s.said[end + 1..].clone()
         if s.debug && known(line) is .Some(w) { log(s, "soloist: $w") }
         if after(line, "device_id=") is .Some(id) { s.device = id }
-        if line.contains("restoring session") { s.patience = std.sys.Clock.now() + 20 * SECOND }
+        // It says so only when it has a pairing. On a slow network that takes long to come back, and must not be asked for again.
+        if line.contains("restoring session") { s.patience = std.sys.Clock.now() + 60 * SECOND }
         if after(line, "logged in as ") is .Some(name) {
             s.account = name
             s.doubt = false
