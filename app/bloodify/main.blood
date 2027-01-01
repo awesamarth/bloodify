@@ -363,6 +363,12 @@ priv fn window_loop(
             }
         }
         for gone in look.covers.trim() { let _ = r.with_window(ui.app.MAIN) { mut w => w.release_image(gone) } }
+        // Drawn for other pixels than the window turned out to have, as at the start on a plain screen: it is drawn anew, and
+        // pictures of the wrong size would be made for nothing.
+        if look.k != s.scale * s.zoom {
+            look.covers.want_none()
+            r.invalidate(ui.app.MAIN)
+        }
         // The page's own picture goes before the rest.
         let page = first_of(s.page_cover(look))
         let wants = look.covers.take_wanted()
