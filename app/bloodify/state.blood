@@ -185,6 +185,7 @@ pub enum Msg {
     SignOut
     Guest
     AddFolder
+    Even
     /// The folder with the person's own visuals, in the Finder.
     OwnVisuals
     /// Takes the kept songs off the disk.
@@ -495,6 +496,8 @@ pub struct State {
     pub muted: bool = false
     pub eq: sound.Curve = sound.Curve { preamp: 0.0, bands: [0.0; 10] }
     pub eq_on: bool = true
+    /// Every song is made as loud as the others.
+    pub even: bool = true
     pub preset: u64 = 0
     pub eq_open: bool = false
     pub words: Words = .None
