@@ -1343,7 +1343,10 @@ fn State.open_link(mut s: State, text: str, mut cmds: ui.Cmds<Msg>) {
         return
     }
     match uri_in(text) {
-        .Some(u) => if !(u.kind is .Track | .Episode) { s.go(.List(u.text())) } else if s.offline { s.say("No connection to Spotify", .Plain, mut cmds) } else { s.asks.push(.PageOf(u.text())) }
+        .Some(u) => if !(u.kind is .Track | .Episode) { s.go(.List(u.text())) } else if s.offline { s.say("No connection to Spotify", .Plain, mut cmds) } else {
+            s.link_from = s.place.key()
+            s.asks.push(.PageOf(u.text()))
+        }
         .None => s.say("Bloodify can't open this link", .Plain, mut cmds)
     }
 }

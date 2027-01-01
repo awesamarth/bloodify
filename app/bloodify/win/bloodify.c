@@ -769,12 +769,15 @@ int32_t bl_alone(void) {
             if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
             SetForegroundWindow(w);
             wchar_t *link = link_given();
+            DWORD_PTR took = !link;
             if (link) {
                 COPYDATASTRUCT c = { LINK_MARK, (DWORD)(wcslen(link) * sizeof *link), link };
-                SendMessageTimeoutW(w, WM_COPYDATA, 0, (LPARAM)&c, SMTO_ABORTIFHUNG, 3000, NULL);
+                SendMessageTimeoutW(w, WM_COPYDATA, 0, (LPARAM)&c, SMTO_ABORTIFHUNG, 3000, &took);
             }
             LocalFree(link);
-            return 0;
+            // A window that has only just come doesn't listen for links yet: it is given this one again.
+            if (took || GetTickCount64() >= until) return 0;
+            continue;
         }
         if (GetTickCount64() >= until) return 0;
     }

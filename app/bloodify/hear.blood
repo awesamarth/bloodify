@@ -156,7 +156,8 @@ priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
             // The panel's ticks may be wrong now: it is looked at again when it opens.
             s.adder = .None
         }
-        .PageOf(uri) => if uri.is_empty() { s.say("Bloodify can't open this link", .Plain, mut cmds) } else { s.go(.List(uri)) }
+        // An answer that comes after the person went elsewhere opens nothing.
+        .PageOf(uri) => if s.place.key() == s.link_from { if uri.is_empty() { s.say("Spotify didn't say where this song is", .Plain, mut cmds) } else { s.go(.List(uri)) } }
         .Looks(xs) => {
             let was = if s.looks.at < s.looks.all.len() { s.looks.all[s.looks.at].id.clone() } else { s.look_wanted.clone() }
             s.looks.all = xs

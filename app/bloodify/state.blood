@@ -556,6 +556,8 @@ pub struct State {
     pub wishes: Vec<Wish> = []
     /// A link that came before the sign-in was through.
     pub link: str = ""
+    /// The place that was open when a song's page was asked for.
+    pub link_from: str = ""
     /// A song that was pressed and may be played next moment.
     pub warm: str = ""
     /// What comes after the next song, for the player to have ready.

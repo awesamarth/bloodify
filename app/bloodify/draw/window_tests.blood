@@ -468,6 +468,12 @@ test "a link of Spotify's waits for the sign-in, then opens its page; a song's o
     assert s.asks.len() == 1 && s.asks[0] is .PageOf(_)
     s.news(.PageOf("spotify:album:1GNcXTGWmnZ3ySrqvol3o4"), mut cmds)
     assert s.place == .List("spotify:album:1GNcXTGWmnZ3ySrqvol3o4") && s.orders.is_empty()
+    // Too late: the person is elsewhere by now.
+    on(mut s, .Query("https://open.spotify.com/track/4GNcXTGWmnZ3ySrqvol3o4"), mut cmds)
+    s.go(.Settings)
+    s.news(.PageOf("spotify:album:2GNcXTGWmnZ3ySrqvol3o4"), mut cmds)
+    assert s.place is .Settings
+    s.go(.List("spotify:album:1GNcXTGWmnZ3ySrqvol3o4"))
     on(mut s, .OpenLink("spotify:nonsense"), mut cmds)
     assert s.place == .List("spotify:album:1GNcXTGWmnZ3ySrqvol3o4") && s.toasts.len() == 1
     on(mut s, .Query("spotify link"), mut cmds)
