@@ -43,7 +43,7 @@ To check the download: `shasum -a 256 -c Bloodify-0.2.4-arm64.dmg.sha256`
 ![A playlist](docs/playlist.jpg)
 
 - Your playlists and folders, Liked Songs, albums, artists and podcasts; Made for you
-- Search from every page, with results as you type, narrowed to songs, artists, albums, playlists or podcasts
+- Search from every page, with results as you type, narrowed to songs, artists, albums, playlists or podcasts; a Spotify link put there opens its page
 - Make, rename, reorder and delete playlists; add and remove songs; drag and drop; undo with ⌘Z
 - Sort a list by its column titles, and find in it
 - A queue you can reorder, repeat, song radio; shuffle for what plays, or set for a single playlist or album
@@ -128,6 +128,7 @@ It does what it does on the Mac, with Ctrl for ⌘ and F11 for full screen. Some
 - The sign-in and Soloist's key are in `%LOCALAPPDATA%\Bloodify`, enciphered for your Windows account; so is everything else it keeps.
 - Songs from folders: MP3, AAC and ALAC (`.m4a`), FLAC and WAV; not `.aac`, AIFF and CAF.
 - Soloist needs no permission to be heard. While Bloodify plays its sound, Windows' volume mixer has it at nearly nothing: that is meant so.
+- Spotify's links from the browser open in it, once you choose Bloodify for them: **Settings › Spotify's links**.
 - There is no menu bar, and closing the window ends Bloodify: the music doesn't go on without it.
 - On battery the visualizer is drawn by the graphics chip of the screen it is on, so that a laptop's strong one can sleep.
 

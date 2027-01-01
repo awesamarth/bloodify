@@ -449,3 +449,27 @@ test "whatever is pressed, typed and rolled, on every page: nothing breaks" (see
         if r.s.play.song is .Some(n) { assert !r.s.lib.songs.get(n).uri.is_empty() }
     }
 }
+
+test "a link of Spotify's waits for the sign-in, then opens its page; a song's opens its album's" {
+    let s = State {}
+    let cmds = ui.Cmds.new<Msg>()
+    // The app has just started, and nobody is signed in: the start page that comes then doesn't lose it.
+    on(mut s, .OpenLink("spotify:album:4GNcXTGWmnZ3ySrqvol3o4"), mut cmds)
+    s.news(.SignedOut, mut cmds)
+    assert s.place is .Home
+    s.news(.SignedIn { name: "Me", user: "me" }, mut cmds)
+    assert s.place == .List("spotify:album:4GNcXTGWmnZ3ySrqvol3o4") && s.link.is_empty()
+    // As Spotify's own page writes it.
+    on(mut s, .OpenLink("spotify://playlist/4GNcXTGWmnZ3ySrqvol3o4?si=x"), mut cmds)
+    assert s.place == .List("spotify:playlist:4GNcXTGWmnZ3ySrqvol3o4")
+    s.asks = []
+    s.orders = []
+    on(mut s, .Query(" https://open.spotify.com/intl-pt/track/4GNcXTGWmnZ3ySrqvol3o4?si=x\n"), mut cmds)
+    assert s.asks.len() == 1 && s.asks[0] is .PageOf(_)
+    s.news(.PageOf("spotify:album:1GNcXTGWmnZ3ySrqvol3o4"), mut cmds)
+    assert s.place == .List("spotify:album:1GNcXTGWmnZ3ySrqvol3o4") && s.orders.is_empty()
+    on(mut s, .OpenLink("spotify:nonsense"), mut cmds)
+    assert s.place == .List("spotify:album:1GNcXTGWmnZ3ySrqvol3o4") && s.toasts.len() == 1
+    on(mut s, .Query("spotify link"), mut cmds)
+    assert s.place is .Search
+}
