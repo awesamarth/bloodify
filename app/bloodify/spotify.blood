@@ -98,7 +98,7 @@ pub fn library_on(move config: librespot.Config, first: str, inbox: std.sync.Cha
     loop {
         // Whether only another sign-in helps.
         let shut = false
-        let got = try { Option.Some(librespot.Session.open(d.config.clone(), song)?) } catch { e => {
+        let got = try { Option.Some(librespot.Session.open(d.config.clone(), song, .High, true)?) } catch { e => {
             if e is .SignedOut { let _ = news.try_send(.SignedOut) } else {
                 shut = e is .Refused { .. } | .NeedsPremium
                 d.offline = !shut
