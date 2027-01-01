@@ -55,6 +55,8 @@ pub enum Msg {
     Back
     Ahead
     Scroll(f32)
+    /// The same by the wheel over the page's list, with where the pointer is.
+    Roll { by: f32, x: f32, y: f32 }
     SideScroll(f32)
     RightScroll(f32)
     RollEnd(u64)
@@ -577,6 +579,9 @@ pub struct State {
     pub rolling: bool = false
     pub roll: u64 = 0
     pub rolled: u64 = 0
+    /// Where the pointer was when the wheel last turned over the page.
+    pub rolled_x: f32 = 0.0
+    pub rolled_y: f32 = 0.0
     pub side_asked_ms: i64 = 0
     /// Songs in a row that would not play.
     pub refused: u64 = 0

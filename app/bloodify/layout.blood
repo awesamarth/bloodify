@@ -338,6 +338,8 @@ pub fn State.spot_at(s: State, x: f32, y: f32) -> Spot {
     if s.page().row_under(y + s.off()) is .Some(i) { .Row(i) } else { .Nothing }
 }
 
+pub fn State.row_under(s: State, x: f32, y: f32) -> Option<u64> { if s.spot_at(x, y) is .Row(i) { .Some(i) } else { .None } }
+
 /// Where things dragged to `x`, `y` would land.
 pub fn State.target(s: State, d: Drag) -> Target {
     let bar = s.h - BAR_H

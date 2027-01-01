@@ -72,6 +72,15 @@ test "with the mouse: choose, like, the menu, play, scroll, drag songs and playl
     r.turn(look, .Wheel { x: 600.0, y: y_of(r.s, 2), dy: 100.0 })
     assert r.s.off() == 100.0 && r.s.lit != .Some(2)
     r.turn(look, .Wheel { x: 600.0, y: 400.0, dy: -100.0 })
+    // At the top it can't go further, and the row stays lit. The pointer where the wheel had it says nothing new, elsewhere it does.
+    r.turn(look, .Wheel { x: 600.0, y: y_of(r.s, 2), dy: -100.0 })
+    assert r.s.off() == 0.0 && r.s.lit == .Some(2)
+    r.turn(look, .Wheel { x: 600.0, y: y_of(r.s, 2), dy: 60.0 })
+    r.turn(look, .Move { x: 600.0, y: y_of(r.s, 3) })
+    assert r.s.rolling && r.s.lit is .None
+    r.turn(look, .Move { x: 601.0, y: y_of(r.s, 3) })
+    assert r.s.lit == .Some(3)
+    r.turn(look, .Wheel { x: 600.0, y: 400.0, dy: -60.0 })
     // A song onto a playlist, and back.
     // In the person's order it stands near the top.
     on(mut r.s, .SideBy(.Custom), mut ui.Cmds.new<Msg>())
