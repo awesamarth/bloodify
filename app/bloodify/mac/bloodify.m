@@ -651,8 +651,14 @@ int32_t bl_setup(uint64_t host) {
         [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *x) { (void)x; if (g_copies >= 0) say(41, 0); }];
         class_replaceMethod([(NSObject *)g_window.delegate class], @selector(windowShouldClose:), (IMP)put_away, "c@:@");
         class_replaceMethod([(NSObject *)NSApp.delegate class], @selector(applicationShouldHandleReopen:hasVisibleWindows:), (IMP)bring_back, "c@:@c");
-        // The two buttons on the side of a mouse: back and forward.
-        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskOtherMouseDown handler:^NSEvent *(NSEvent *e) {
+        // The two buttons on the side of a mouse: back and forward. Logi Options+ makes swipes of them, two for a press,
+        // and only the second has a direction.
+        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskOtherMouseDown | NSEventMaskSwipe handler:^NSEvent *(NSEvent *e) {
+            if (e.type == NSEventTypeSwipe) {
+                if (e.window != g_window || e.deltaX == 0) return e;
+                say(44, e.deltaX);
+                return nil;
+            }
             if (e.window != g_window || (e.buttonNumber != 3 && e.buttonNumber != 4)) return e;
             say(e.buttonNumber == 3 ? 42 : 43, 0);
             return nil;
